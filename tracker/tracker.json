@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "exported_at": "2026-11-27T17:53:22.673Z",
+  "exported_at": "2026-11-27T17:53:41.198Z",
   "prefix": "VDOCS",
   "epics": [
     {
@@ -150,17 +150,17 @@
       "key": "VDOCS-8",
       "title": "Create GitHub repo volantis-labs/volantis-db-docs (public, like moxie-docs) and push main",
       "description": "",
-      "status": "in_progress",
+      "status": "done",
       "type": "story",
       "epic_id": 3,
       "themes": [
         "infra"
       ],
       "labels": [],
-      "resolution": null,
+      "resolution": "Created public repo https://github.com/volantis-labs/volantis-db-docs (same visibility as moxie-docs), remote git@github-volantis:volantis-labs/volantis-db-docs.git, pushed main at 2bcd4c6. Cloudflare Worker is VDOCS-10.",
       "created_at": "2026-11-27T17:36:04.749Z",
-      "updated_at": "2026-11-27T17:53:22.550Z",
-      "closed_at": null
+      "updated_at": "2026-11-27T17:53:41.158Z",
+      "closed_at": "2026-11-27T17:53:41.158Z"
     },
     {
       "id": 9,
