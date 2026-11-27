@@ -1,6 +1,5 @@
 {
   "version": 2,
-  "exported_at": "2026-11-27T17:53:41.198Z",
   "prefix": "VDOCS",
   "epics": [
     {
@@ -212,6 +211,23 @@
       "created_at": "2026-11-27T17:53:22.634Z",
       "updated_at": "2026-11-27T17:53:22.634Z",
       "closed_at": null
+    },
+    {
+      "id": 12,
+      "key": "VDOCS-12",
+      "title": "Publish llms.txt, llms-full.txt and llms-small.txt for AI agents",
+      "description": "Goal: AI agents and coding tools read the docs as Markdown. Add starlight-llms-txt 0.12.0. Acceptance: the build writes /volantis-db/docs/llms.txt, llms-full.txt and llms-small.txt; links validator passes; npm test passes.",
+      "status": "done",
+      "type": "story",
+      "epic_id": 3,
+      "themes": [
+        "infra"
+      ],
+      "labels": [],
+      "resolution": "Added starlight-llms-txt 0.12.0 with a project description, platform details and optional links. Verified: npm run build writes llms.txt (1.4 KB), llms-full.txt (112 KB) and llms-small.txt (101 KB); all internal links valid; npm test passes; the three files return 200 through the local Worker.",
+      "created_at": "2026-11-27T21:58:16.672Z",
+      "updated_at": "2026-11-27T21:58:16.742Z",
+      "closed_at": "2026-11-27T21:58:16.742Z"
     }
   ],
   "dependencies": [
