@@ -1,0 +1,53 @@
+---
+title: Memory budgets
+description: Set the memory and temporary-space limits of a store, and read the resource counters.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Two open options set exact limits on the memory and the temporary space that the engine uses for one store.
+
+## Budgets
+
+| Option | Limit |
+| --- | --- |
+| `maxResidentBytes` | Live engine-owned memory |
+| `maxTempBytes` | Live temporary bytes |
+
+Work that goes above a limit fails with `ZE_ERR_BUDGET_EXCEEDED`.
+
+The defaults are not the same in all bindings. Node.js and Swift use 512 MiB for each limit. Python and Rust have no limit. In C, you set `max_resident_bytes` and `max_temp_bytes`. The other names are `max_resident_bytes` and `max_temp_bytes` (Python), `with_max_resident_bytes` and `with_max_temp_bytes` (Rust), and `maxResidentBytes` and `maxTemporaryBytes` (Swift).
+
+## Graph ceiling
+
+A graph has a hard resident ceiling of 256 MiB. `enableGraph()` lowers a higher `maxResidentBytes` to 256 MiB. It fails with `ZE_ERR_BUDGET_EXCEEDED` only when the store already holds more than that.
+
+## Counters
+
+`stats()` returns exact counters, for example resident, mapped, cache, temporary and write-ahead log bytes, open files and active queries. `physicalFootprint` (Python `phys_footprint`) is the process footprint on macOS, or null.
+
+The MLX buffer cache of the text model is separate and process-global. Set it with `mlxCacheLimitBytes`. Refer to [Model cache and offline use](/volantis-db/docs/models/cache-offline/).
+
+## Example
+
+<Tabs syncKey="lang">
+  <TabItem label="Python">
+    ```python
+    store = ze.open("my-store", max_resident_bytes=256 << 20, max_temp_bytes=256 << 20)
+    stats = store.stats()
+    print(stats.resident_owned_bytes, stats.temporary_bytes, stats.phys_footprint)
+    ```
+  </TabItem>
+  <TabItem label="Node.js">
+    ```js
+    const store = new Store('./my-store', { maxResidentBytes: 268435456n, maxTempBytes: 268435456n });
+    const { residentOwnedBytes, temporaryBytes, physicalFootprint } = store.stats();
+    ```
+  </TabItem>
+</Tabs>
+
+## Related
+
+- [Enable the graph](/volantis-db/docs/graph/enable/)
+- [Model cache and offline use](/volantis-db/docs/models/cache-offline/)
+- [Limits](/volantis-db/docs/reference/limits/)

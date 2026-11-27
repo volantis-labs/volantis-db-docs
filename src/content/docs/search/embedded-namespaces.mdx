@@ -1,0 +1,71 @@
+---
+title: Embedded namespaces
+description: Store text in a full Store namespace and search it with text. The engine makes the vectors.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+An embedded namespace takes text in and gives text out. The engine chunks and embeds the text in a full Store namespace.
+
+Node.js, C, Rust, Python and Swift have embedded namespaces. They run on macOS only. On Windows, the open returns `ZE_ERR_UNSUPPORTED`. Python needs the macOS arm64 wheel. Swift needs the graph and text XCFramework (`ZE_ENABLE_GRAPH=1`, macOS 14 or later, arm64).
+
+## Steps
+
+1. Open the namespace with `embeddedModel` in the spec. `TextStore.defaultModel` is a valid value. The model sets the vector dimensions. Use the same model on reopen.
+2. Upsert documents with `text`. Do not supply a vector.
+3. Query with `queryEmbedded` or `queryEmbeddedAsync` (Python `query_embedded`). Set `leg` to `dense`, `lexical` or `hybrid`. The dense leg uses exact squared L2. The hybrid leg uses reciprocal rank fusion.
+
+Each hit has `id`, `revision`, `timestamp`, `attributes`, `score`, the zero-based `chunk`, the chunk `text`, and `byteStart` and `byteEnd`. These are UTF-8 byte offsets in the source text.
+
+## Rules for text
+
+- Omitted text or `''` gives a row with zero chunks and no vector. The engine does not call the model. The row is never a search hit.
+- A single space is real text. The engine embeds it.
+- A higher revision with byte-identical text uses the stored vectors again. The engine does not call the model.
+
+## Example
+
+<Tabs syncKey="lang">
+  <TabItem label="Node.js">
+
+```ts
+import { openNamespaceAsync, TextStore } from 'volantis-db';
+
+const notes = await openNamespaceAsync('./db', 'notes', {
+  embeddedModel: TextStore.defaultModel,
+  attributes: [{ id: 1, name: 'project', type: 'u64' }],
+});
+try {
+  const project = { id: 1, type: 'u64', value: 42n } as const;
+  await notes.upsertAsync([
+    { id: 1n, text: 'The fixtures arrive on Tuesday.', attributes: [project] },
+    { id: 2n, text: 'The shipment is due Tuesday.', attributes: [project] },
+  ]);
+  const hits = await notes.queryEmbeddedAsync({ text: 'delivery date', leg: 'hybrid', k: 5,
+    filter: { op: 'eq', attributeId: 1, values: [project] } });
+  for (const hit of hits) console.log(hit.id, hit.chunk, hit.byteStart, hit.byteEnd, hit.text);
+} finally { notes.close(); }
+```
+
+  </TabItem>
+  <TabItem label="Python">
+
+```python
+import volantis_db as ze
+
+spec = ze.NamespaceSpec(embedded_model=ze.EmbeddedModelRef(**ze.DEFAULT_MODEL_REF))
+with ze.open_namespace("db", "notes", spec) as notes:
+    notes.upsert([ze.StoredDocument(7, text="The fixtures arrive on Tuesday.")])
+    for hit in notes.query_embedded("delivery date", leg="hybrid", k=5):
+        print(hit.doc_id, hit.chunk, hit.byte_start, hit.byte_end, hit.text)
+```
+
+  </TabItem>
+</Tabs>
+
+## Related
+
+- [Embed later](/volantis-db/docs/search/embed-later/)
+- [Filters and attributes](/volantis-db/docs/search/filters/)
+- [Text in, text out](/volantis-db/docs/get-started/text-in-text-out/)
+- [Search in Cypher](/volantis-db/docs/graph/search-in-cypher/)

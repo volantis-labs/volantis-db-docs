@@ -1,0 +1,44 @@
+---
+title: Limits
+description: The hard limits of the engine, the graph and Cypher, with the source file of each limit.
+---
+
+Each hard limit below stops a request. Most limits refuse the request and do not cut the result.
+
+## Table
+
+All sources are in the [product repository](https://github.com/volantis-labs/volantis-db).
+
+| Limit | Value | Source |
+| --- | --- | --- |
+| Store query and search `k` | 1 to 1,048,576 (`ZE_MAX_K`) | `volantis_db.h` |
+| Embedded query `k` | 1 to 4,096 | `lifecycle/embedded.rs` |
+| Cypher search procedure `k` | 1 to 4,096 | `CYPHER_PROFILE.md` |
+| Cypher search calls in one query | 8 | `CYPHER_PROFILE.md` |
+| Cypher `maxRows` | 0 to 65,536, default 1,024 | `index.d.ts` |
+| Cypher query text | 65,536 bytes, 8,192 tokens, 4,096 AST nodes | `CYPHER_PROFILE.md` |
+| Cypher query memory | 24 MiB | `CYPHER_PROFILE.md` |
+| Cypher path hops, nested list depth | 16, 16 | `CYPHER_PROFILE.md` |
+| Graph apply | 16,384 items and 8 MiB of input in one call | Node.js `README.md` |
+| Graph preparation | 32 MiB | `property_graph/graph_store.rs` |
+| Graph resident memory | 256 MiB | `property_graph/resources.rs` |
+| Document id | 128 bits | `index.d.ts` |
+| Text API caller id | Less than 2^96 | `index.d.ts` |
+| Model input | 96 tokens for a query, 512 for a document chunk | `volantis-db-text/README.md` |
+| Namespace batch | 2 to 128 namespaces | `lifecycle/namespace_batch.rs` |
+| Cascade delete | 1 to 128 namespaces | `lifecycle/namespace_batch.rs` |
+| Trailing prefix expansions | 32 terms | `fts/query.rs` |
+
+A size or work limit gives `ZE_ERR_BUDGET_EXCEEDED`. A store query `k` out of range gives `ZE_ERR_INVALID_ARGUMENT`. `TextStore` ingest refuses a document above the token limit, unless you set `chunkMax`. The prefix limit is different: the query keeps the 32 terms with the most live documents, so recall can be lower.
+
+## Example
+
+```js
+const result = store.cypher('MATCH (n:Note) RETURN n LIMIT 5000', {}, { maxRows: 5000 });
+```
+
+## Related
+
+- [Cypher profile](/volantis-db/docs/graph/cypher/)
+- [Memory budgets](/volantis-db/docs/operate/memory/)
+- [Error codes](/volantis-db/docs/reference/errors/)

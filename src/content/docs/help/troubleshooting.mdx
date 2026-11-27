@@ -1,0 +1,34 @@
+---
+title: Troubleshooting
+description: Common problems with Volantis DB and the fix for each one.
+---
+
+This page gives the common problems and the fix for each one.
+
+## Problems and fixes
+
+| Problem | Fix |
+| --- | --- |
+| An offline open fails with `ZE_ERR_NOT_FOUND`. | The model is not in the cache. Open it once with network access, or use the same cache folder, or open a local `.zem` file by path. |
+| MLX cannot find `mlx.metallib` (Electron or C). | Keep `mlx.metallib` in the same folder as the native binary. In Electron, unpack `volantis_db.node` and `mlx.metallib` from the ASAR archive. In C, put it beside the dylib, or beside the executable for a static link. |
+| A store from an earlier version does not open with the new default model. | The store uses the earlier model `volantis-labs/volantis-db-clean71-arctic-m-v2`. Open it with the earlier pins, or rebuild it. |
+| A text open on Windows returns `ZE_ERR_UNSUPPORTED`. | The text API runs on macOS only. On Windows, supply your own vectors. |
+| A write returns `ZE_ERR_STALE_REVISION`. | The revision is lower than the stored one. A delete keeps its revision as a floor. Write with a higher revision. |
+| A Cypher query returns `ZE_ERR_BUDGET_EXCEEDED`. | The result has more rows than `maxRows` (default 1,024), or the query is above a different limit. Add `LIMIT`, or set `maxRows` to a maximum of 65,536. |
+| A graph call returns `ZE_ERR_GRAPH_UNSUPPORTED_BUILD`. | The build has no graph. The Python wheel has no graph. In Swift, set `ZE_ENABLE_GRAPH=1`. In C, use the `graph-cypher` archive. |
+| Python refuses a vector. | The vector must be a C-contiguous NumPy `float32` array. |
+
+## Example
+
+```python
+import numpy as np
+
+vector = np.ascontiguousarray(values, dtype=np.float32)
+```
+
+## Related
+
+- [Model cache and offline use](/volantis-db/docs/models/cache-offline/)
+- [Earlier models](/volantis-db/docs/models/earlier-models/)
+- [Electron](/volantis-db/docs/platforms/electron/)
+- [Error codes](/volantis-db/docs/reference/errors/)

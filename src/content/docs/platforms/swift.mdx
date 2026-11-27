@@ -1,0 +1,54 @@
+---
+title: Swift
+description: Add the VolantisDB Swift package, open a store with the VolantisStore actor and turn on the graph and text API.
+---
+
+The `VolantisDB` Swift package gives an async `VolantisStore` actor over the Volantis DB C ABI.
+
+## Steps
+
+1. Add the package to `Package.swift` and use the product `VolantisDB`:
+
+   ```swift
+   .package(url: "https://github.com/volantis-labs/volantis-db", from: "0.1.0")
+   ```
+
+2. Set the platform to macOS 14 or later. The default build is universal (Apple silicon and Intel) and has no graph and no text API.
+3. To use `TextStore`, embedded namespaces and the graph, set `ZE_ENABLE_GRAPH=1` when you resolve and build the package. This build is for macOS 14 or later on Apple silicon only.
+4. Keep `Resources/mlx.metallib` in `VolantisDBGraph.framework` when you distribute the app. SwiftPM needs no copy step for it.
+
+## Where to store data
+
+- Put stores in Application Support.
+- `OpenOptions.excludeFromBackup` is `true` by default. The package excludes the store folder from backups.
+- Do not put a store in iCloud Drive, Dropbox or another synchronized folder. The engine controls its own locks and file renames.
+- The package does not schedule background work. Your app controls maintenance.
+
+## Example
+
+`VolantisStore.withStore` opens the store, runs your code and closes the store, also when your code throws.
+
+```swift
+import Foundation
+import VolantisDB
+
+let path = URL.applicationSupportDirectory.appending(path: "MyStore")
+try await VolantisStore.withStore(at: path) { store in
+    _ = try await store.ingest([
+        IngestDocument(id: DocumentID(high: 0, low: 1), revision: 1, timestamp: 10, vector: [0.9, 0.1, 0.05, 0]),
+        IngestDocument(id: DocumentID(high: 0, low: 2), revision: 1, timestamp: 20, vector: [0.1, 0.9, 0.05, 0]),
+    ])
+    let result = try await store.search(vector: [0.88, 0.12, 0.07, 0.02], options: SearchOptions(k: 1))
+    for hit in result.hits { print(hit.documentID?.low ?? 0, hit.score) }
+}
+```
+
+```sh
+ZE_ENABLE_GRAPH=1 swift build
+```
+
+## Related
+
+- [Enable the graph](/volantis-db/docs/graph/enable/)
+- [Install](/volantis-db/docs/get-started/install/)
+- [Requirements](/volantis-db/docs/get-started/requirements/)

@@ -1,0 +1,44 @@
+---
+title: Error codes
+description: The error codes that callers see most, when each one occurs, and what to do.
+---
+
+Each failed call gives one code from the C enum `ze_error_code`. The table tells you when the common codes occur and what to do.
+
+Node.js throws `VolantisError` with `code`, for example `'ZE_ERR_STALE_REVISION'`. Python raises a subclass of `ze.VolantisError`, for example `ze.StaleRevision`. Swift throws a `VolantisError` case, for example `.staleRevision`. C returns the code; read the text with `ze_last_error_message`.
+
+## Codes
+
+| Code | When | What to do |
+| --- | --- | --- |
+| `ZE_ERR_INVALID_ARGUMENT` | An input is not valid. | Read the message and correct the input. |
+| `ZE_ERR_STORE_BUSY` | A different writer holds the store, or a snapshot view blocks a purge. | Use one writer. Close the views. |
+| `ZE_ERR_CORRUPT` | Stored data or a model file failed validation. | Run `verify`. Restore from a snapshot. |
+| `ZE_ERR_UNSUPPORTED` | The build or platform cannot do the operation, for example text on Windows. | Use a supported platform or mode. |
+| `ZE_ERR_BUDGET_EXCEEDED` | A memory, row or work limit was reached. | Raise the limit or make the request smaller. |
+| `ZE_ERR_STALE_REVISION` | The revision is lower than the stored revision. | Write with a higher revision. |
+| `ZE_ERR_NOT_FOUND` | An object is missing, for example an offline model miss. | Download the model when online. |
+| `ZE_ERR_EPOCH_MISMATCH` | The declared model or tokenizer differs from the store. | Open with the original pins, or rebuild. |
+| `ZE_ERR_SCHEMA_MISMATCH` | The declared schema differs from the stored schema. | Give the exact stored spec. |
+| `ZE_ERR_REVISION_CONFLICT` | An `expectedRevision` condition failed. Nothing was written. | Read again, then retry. |
+| `ZE_ERR_GRAPH_UNSUPPORTED_BUILD` | The build has no graph. | Use a graph build. |
+| `ZE_ERR_MISSING_EMBEDDER` | A text query has no namespace model. | Declare `embeddedModel`. |
+| `ZE_ERR_MLX_CACHE_LIMIT_CONFLICT` | A text open set a different MLX cache limit. | Use one limit for each process. |
+| `ZE_ERR_CANCELLED` | A cancel token or signal stopped the call. | Retry if necessary. |
+
+## Example
+
+```js
+try {
+  store.upsert([{ id: 1n, revision: 1n, text: 'old' }]);
+} catch (error) {
+  if (error.code === 'ZE_ERR_STALE_REVISION') console.log('A newer revision is stored.');
+  else throw error;
+}
+```
+
+## Related
+
+- [Troubleshooting](/volantis-db/docs/help/troubleshooting/)
+- [Limits](/volantis-db/docs/reference/limits/)
+- [Report a problem](/volantis-db/docs/help/report-problem/)

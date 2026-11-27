@@ -1,0 +1,140 @@
+---
+title: Use your own vectors
+description: Store and search float32 vectors that your own embedding model makes.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+You can skip the built-in model: give the store your own float32 vectors, and search with a query vector from the same model.
+
+## Rules
+
+- Make the document vectors and the query vectors with the same embedding model. Vectors from different models are not in the same space, so the scores have no meaning.
+- Give all vectors in a store the same number of dimensions. A different number returns `ZE_ERR_DIMENSION_MISMATCH`.
+- In Python, a vector must be a NumPy `float32` array that is C-contiguous. Other arrays raise `ze.InvalidArgument`.
+
+## Search tiers
+
+Set a tier to select how the engine searches:
+
+| Tier | Search |
+| --- | --- |
+| `auto` | Graph traversal on each sealed segment that has a graph |
+| `exact` | Exhaustive scoring of the full-precision vectors |
+| `scan` | Scan of each sealed segment |
+| `graph` | Traversal of the Vamana graph of each sealed segment |
+
+If you do not set a tier, the engine selects exact scoring when the store has no graph.
+
+## Example
+
+<Tabs syncKey="lang">
+  <TabItem label="Python">
+```python
+import numpy as np
+import volantis_db as ze
+
+kind = ze.AttributeType.DICTIONARY_STRING
+spec = ze.NamespaceSpec(attributes=(ze.AttributeDefinition(1, "lang", kind),),
+                        vector_space=ze.VectorSpace(4))
+
+def doc(doc_id, vector, lang):
+    return ze.StoredDocument(doc_id, vector=np.asarray(vector, dtype=np.float32),
+                             attributes=(ze.AttributeValue(1, kind, lang),))
+
+with ze.open_namespace("my-db", "docs", spec) as store:
+    store.upsert([doc(1, [0.9, 0.1, 0, 0], "en"), doc(2, [0.1, 0.9, 0, 0], "de"),
+                  doc(3, [0.8, 0.2, 0.1, 0], "en")])
+    query = np.asarray([0.88, 0.12, 0.05, 0.0], dtype=np.float32)
+    for hit in store.search(query, k=2, filter=ze.Filter.eq("lang", "en"),
+                            tier=ze.Tier.EXACT).hits:
+        print(hit.doc_id, hit.score)
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use volantis_db::ingest::{DocId, DocumentVersion, IngestBatch, IngestDocument, Revision, SearchRequest};
+use volantis_db::lifecycle::{CancelToken, OpenOptions, QueryControl, SearchOptions, Store};
+
+const VECTORS: [[f32; 4]; 2] = [[0.90, 0.10, 0.05, 0.00], [0.10, 0.90, 0.05, 0.00]];
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let store = Store::open("my-store", OpenOptions::default())?;
+    let docs = VECTORS.into_iter().enumerate().map(|(i, v)| IngestDocument::new(
+        DocumentVersion::new(DocId::new(i as u128 + 1), Revision::new(1)), v.to_vec())).collect();
+    println!("generation {}", store.ingest(IngestBatch::new(docs))?.generation());
+    let query = [0.88, 0.12, 0.07, 0.02];
+    let result = store.search(SearchRequest::new(&query), 1, SearchOptions::default(),
+                              QueryControl::Cancel(CancelToken::new()))?;
+    for hit in result.candidates.iter() {
+        println!("{:?} {:.6}", hit.document().map(|d| d.doc_id().get()), hit.score());
+    }
+    store.close()?;
+    Ok(())
+}
+```
+  </TabItem>
+  <TabItem label="Swift">
+```swift
+import Foundation
+import VolantisDB
+
+@main struct Search {
+    static func main() async throws {
+        let path = URL.applicationSupportDirectory.appending(path: "MyStore")
+        try await VolantisStore.withStore(at: path) { store in
+            _ = try await store.ingest([
+                IngestDocument(id: DocumentID(high: 0, low: 1), revision: 1, timestamp: 10, vector: [0.9, 0.1, 0.05, 0]),
+                IngestDocument(id: DocumentID(high: 0, low: 2), revision: 1, timestamp: 20, vector: [0.1, 0.9, 0.05, 0]),
+            ])
+            let result = try await store.search(vector: [0.88, 0.12, 0.07, 0.02], options: SearchOptions(k: 1))
+            for hit in result.hits { print(hit.documentID?.low ?? 0, hit.score) }
+        }
+    }
+}
+```
+  </TabItem>
+  <TabItem label="C">
+```c
+#include "volantis_db.h"
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+    const char *path = "my-store";            /* the folder is the database */
+    ZeOpenRequest open = { .abi_size = sizeof(open) };  /* structs are size-versioned */
+    open.path = (const uint8_t *)path; open.path_len = strlen(path);
+    open.reader_drain_timeout_ms = 5000;
+    open.max_resident_bytes = 512u << 20; open.max_temp_bytes = 512u << 20;
+    ze_handle store = 0;
+    if (ze_open(&open, &store) != ZE_OK) return 1;
+
+    const float v[2][4] = {{0.90f, 0.10f, 0.05f, 0.00f}, {0.10f, 0.90f, 0.05f, 0.00f}};
+    ZeIngestDocument docs[2] = {0};
+    for (size_t i = 0; i < 2; ++i) {
+        docs[i].abi_size = sizeof(ZeIngestDocument); docs[i].doc_id.low = i + 1;
+        docs[i].revision = 1; docs[i].vector = v[i]; docs[i].vector_len = 4;
+    }
+    ZeIngestRequest ingest = { .abi_size = sizeof(ingest), .documents = docs,
+                               .document_count = 2, .dimension = 4 };
+    ZeMutationReport report = { .abi_size = sizeof(report) };
+    if (ze_ingest(store, &ingest, &report) != ZE_OK) return 1;
+
+    const float q[] = {0.88f, 0.12f, 0.07f, 0.02f};
+    ZeSearchRequest search = { .abi_size = sizeof(search), .vector = q,
+                               .vector_len = 4, .dimension = 4, .k = 1 };
+    ZeSearchResult result = { .abi_size = sizeof(result) };
+    if (ze_search(store, &search, &result) != ZE_OK || result.hit_count == 0) return 1;
+    printf("document %llu\n", (unsigned long long)result.hits[0].doc_id.low);
+    ze_search_result_free(&result);   /* free what the engine owns */
+    return ze_close(store) == ZE_OK ? 0 : 1;
+}
+```
+  </TabItem>
+</Tabs>
+
+## Related
+
+- [Vector search](/volantis-db/docs/search/vector/)
+- [Filters and attributes](/volantis-db/docs/search/filters/)
+- [Model pair](/volantis-db/docs/models/model-pair/)

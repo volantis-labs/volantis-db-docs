@@ -1,0 +1,57 @@
+---
+title: Batches across namespaces
+description: Make a change atomic in one namespace, or across 2 to 128 namespaces with a namespace batch.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+One write call is atomic in one namespace. A namespace batch makes one change atomic across namespaces of the same root.
+
+## One namespace
+
+One `upsert`, `ingest` or `delete` call is one batch. After a crash, you see all of it or none of it. Two calls are two batches. Put documents that must change together in one call.
+
+## Namespace batch
+
+- `namespaceBatch(root, participants)` commits 2 to 128 existing namespaces in one durable transaction. It syncs before it returns, in all durability modes.
+- Close the writable handles and `openSnapshot` views of the participants first.
+- Give the exact existing spec of each namespace.
+- For each namespace, the engine applies upserts, then explicit deletes, then `deleteWhere`. Revision conditions see the original state.
+- An invalid mutation publishes nothing. After an I/O error at commit, reopen and examine the result before you try again.
+- `namespaceBatchLive(root, participants)` takes an open writable `store` for each participant. The handles stay usable.
+- Deleted bytes can stay in the root.
+
+## Cascades
+
+`declareCascade` stores a parent-child rule on an `id128` attribute. `deleteCascade` deletes ids and all their dependants in one atomic step, across 1 to 128 namespaces. Include each namespace that a rule can reach. The rules apply only to `deleteCascade`.
+
+Other names: Python `namespace_batch`, `delete_cascade`; Swift `VolantisStore.namespaceBatch(root:participants:)`; C `ze_namespace_batch`, `ze_namespace_delete_cascade`.
+
+## Example
+
+<Tabs syncKey="lang">
+  <TabItem label="Python">
+    ```python
+    generations = ze.namespace_batch(root, [
+        ze.NamespaceMutation("notes", notes_spec, upserts=[ze.StoredDocument(7, text="draft")]),
+        ze.NamespaceMutation("archive", archive_spec, delete_where=ze.Filter.eq("ts", 10)),
+    ])
+    ```
+  </TabItem>
+  <TabItem label="Node.js">
+    ```js
+    const { namespaceBatch } = require('volantis-db');
+
+    const generations = namespaceBatch(root, [
+      { name: 'notes', spec: notesSpec, upserts: [{ id: 7n, text: 'draft' }] },
+      { name: 'tags', spec: tagSpec, deletes: [3n] },
+    ]);
+    ```
+  </TabItem>
+</Tabs>
+
+## Related
+
+- [Durability](/volantis-db/docs/operate/durability/)
+- [Delete and purge](/volantis-db/docs/operate/delete-purge/)
+- [Embedded namespaces](/volantis-db/docs/search/embedded-namespaces/)

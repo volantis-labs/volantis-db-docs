@@ -1,0 +1,42 @@
+---
+title: Earlier models
+description: Why a store made with the earlier default model does not open under the new default, and what to do.
+---
+
+A store that the earlier default model embedded opens only with the pins of that earlier model.
+
+## The earlier default
+
+The earlier default was `volantis-labs/volantis-db-clean71-arctic-m-v2` at revision `5833eb696dbc41def2421a7fb97d58f92db94fab`. It had a Core ML query model. The current default is `volantis-labs/volantis-db-v98-e5-small`. Its document tower is different.
+
+## Why an old store does not open
+
+A store records the embedding epoch of the model that embedded its documents. The epoch includes the document tower. When the epoch of the model that you open is different, the open fails with an epoch mismatch (`ZE_ERR_EPOCH_MISMATCH` in the C ABI). The engine does not change the store.
+
+A change of the query tower alone does not stop the open. A change of the document tower does.
+
+## What to do
+
+Select one option:
+
+1. **Open with the old pins.** Give the repository, the revision and the manifest SHA-256 of the earlier model. Supply all three pins: a partial set is invalid. The CPU runtime on Intel Macs does not run Arctic query towers.
+2. **Rebuild the store.** Open a new folder with the default model. Ingest your source text again.
+
+The same rule applies to an embedded namespace: open it with its old pins, or rebuild it.
+
+## Example
+
+```js
+const { TextStore } = require('volantis-db');
+
+// Rebuild: a new folder, the new default model, the same source text.
+const store = await TextStore.openModel({ path: './notes-v2' });
+await store.ingestAsync(documents);
+store.close();
+```
+
+## Related
+
+- [Model pair](/volantis-db/docs/models/model-pair/)
+- [Model cache and offline use](/volantis-db/docs/models/cache-offline/)
+- [Error codes](/volantis-db/docs/reference/errors/)

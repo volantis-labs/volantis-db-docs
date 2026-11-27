@@ -1,0 +1,48 @@
+---
+title: Cypher profile
+description: The bounded Cypher subset that Volantis DB runs, its parameters, row cap and result shape.
+---
+
+`cypher(text, params, options)` runs one Cypher statement on a graph-enabled store and returns columns and rows.
+
+The engine runs a bounded profile, not full openCypher. An unsupported form fails with an error. It is not ignored. The full list is in [CYPHER_PROFILE.md](https://github.com/volantis-labs/volantis-db/blob/main/crates/volantis-db-cypher/CYPHER_PROFILE.md).
+
+## What the profile has
+
+| Area | Supported |
+| --- | --- |
+| Clauses | `MATCH`, `OPTIONAL MATCH`, `WITH`, `RETURN` (`DISTINCT`, `ORDER BY`, `SKIP`, `LIMIT`), `CREATE`, `SET`, `REMOVE`, `DELETE`, `DETACH DELETE`, `CALL` for the `ze.*` search procedures only |
+| Traversal | Variable length with literal bounds from 0 to 16 hops |
+| Expressions | `CASE`, list comprehensions, `exists()` patterns, `STARTS WITH`, `ENDS WITH`, `CONTAINS`, `IN`, `IS NULL` |
+| Functions | `labels`, `type`, `size`, `head`, `last`, `abs`, `toInteger`, `toFloat`, `floor`, `round`, `coalesce`, `ze.node_id`, `ze.relationship_id`, `ze.stored_text` |
+| Aggregates | `count`, `collect`, `sum`, `avg`, `min`, `max` |
+
+Not supported: `MERGE`, `UNWIND`, `UNION`, `FOREACH`, schema and transaction commands, `LOAD CSV`, `EXPLAIN`, `PROFILE`, shortest paths, unbounded `*`, regular expressions and list slices.
+
+## Parameters and results
+
+- In Node.js, a `bigint` parameter is an integer. A JavaScript `number` is a float.
+- Integers in results are `bigint`.
+- `maxRows` accepts 0 to 65,536. Omitted or 0 selects 1,024. More rows than the cap throws `ZE_ERR_BUDGET_EXCEEDED`. The engine does not truncate.
+- A result has `columns`, `rows`, `receipts`, `disposition` and `generation`.
+
+## Example
+
+```js
+store.cypher(`CREATE (:Task {title: 'Write docs', points: 3}),
+                     (:Task {title: 'Fix build', points: 5})`);
+const { columns, rows } = store.cypher(
+  `MATCH (t:Task) WHERE t.points >= $min
+   RETURN t.title AS title, t.points AS points ORDER BY points`,
+  { min: 3n },
+  { maxRows: 100 },
+);
+// columns: ['title', 'points']
+// rows: [['Write docs', 3n], ['Fix build', 5n]]
+```
+
+## Related
+
+- [Search inside Cypher](/volantis-db/docs/graph/search-in-cypher/)
+- [Write nodes and relationships](/volantis-db/docs/graph/write/)
+- [Errors](/volantis-db/docs/reference/errors/)

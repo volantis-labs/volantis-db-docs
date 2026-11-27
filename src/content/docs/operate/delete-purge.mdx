@@ -1,0 +1,44 @@
+---
+title: Delete and purge
+description: Hide documents, or remove their bytes from disk, and select the correct call for privacy erasure.
+---
+
+`delete` hides a document. `deleteWhere` and `purge` remove its bytes from the store files.
+
+## Calls
+
+| Call (Node.js) | Result on disk |
+| --- | --- |
+| `delete(ids)` | Hides the documents. The bytes stay. The revision stays as a floor. |
+| `deleteWhere(filter)` | Deletes the live matches in one mutation and removes their bytes from all store files. |
+| `purge(ids)` | Removes all stored versions of the ids, also text from an earlier `delete`. |
+| `dropPartition({start, end})`, `applyRetention({window, nowTs})` | Drop whole sealed segments in a timestamp range. Segments that cross a limit, and unsealed data, stay. |
+| `deleteCascade(root, participants)` | Deletes ids and their dependants. Deletion is logical: bytes can stay. |
+
+Python uses `delete_where`, `purge` with `await_physical_purge`, `drop_partition` and `apply_retention`. Swift uses `deleteWhere`, `purge` with `awaitPhysicalPurge`, `dropPartition(from:to:)` and `applyRetention(window:now:)`. C uses `ze_delete_where`, `ze_purge`, `ze_await_physical_purge`, `ze_drop_partition` and `ze_apply_retention`.
+
+If the process stops during `deleteWhere` or `purge`, the next writable open completes the removal.
+
+## Erase personal data
+
+1. Close all `openSnapshot` views. If a view is open, the call returns `ZE_ERR_STORE_BUSY`.
+2. Call `deleteWhere(filter)` for live documents, or `purge(ids)` for known ids. `deleteWhere` does not find documents that you deleted before: purge those ids.
+3. Delete or rebuild old snapshots and backups. They still hold the bytes.
+
+Do not use `delete`, `deleteCascade` or a namespace batch for erasure.
+
+## Example
+
+```js
+const { deleted } = store.deleteWhere({
+  op: 'eq', attributeId: 1, values: [{ id: 1, type: 'u64', value: 42n }],
+});
+const report = store.purge([7n, 8n]);
+console.log(deleted, report.segmentsRewritten);
+```
+
+## Related
+
+- [Filters and attributes](/volantis-db/docs/search/filters/)
+- [Batches across namespaces](/volantis-db/docs/operate/batches/)
+- [Snapshots and backup](/volantis-db/docs/operate/snapshots-backup/)

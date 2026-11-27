@@ -1,0 +1,49 @@
+---
+title: Embed later
+description: Commit text at once and let a background worker embed it, with pause, resume and status.
+---
+
+With a background schedule, an upsert to an embedded namespace commits the text at once, and a worker embeds it later.
+
+Node.js, C and Rust have this feature. Python and Swift do not have it.
+
+## Schedules
+
+| `embeddingSchedule` | Behaviour |
+| --- | --- |
+| `immediate` (default) | The upsert embeds the text before it commits. |
+| `background` | The upsert commits the text, attributes and lexical index without a model call. A worker of this writable handle embeds the rows later. |
+| `paused` | Same as `background`, but the worker is paused at open. |
+
+## Pending rows
+
+- A row stays `pending` until the engine commits its chunks and vector. Its revision does not change.
+- Lexical search finds a pending row at once. Dense search finds it after the engine embeds it.
+- Pending rows stay after close and reopen.
+
+## Control the worker
+
+- `pauseEmbedding()` stops new batches. A batch in flight can still finish.
+- `resumeEmbedding()` starts the worker again and tries a failed batch again.
+- `embeddingStatus()` gives `paused`, `inFlight`, `running`, `pending` and `lastErrorCode` (0 none, 1 model error, 2 model output not valid, 3 store refusal). After a failure, the worker waits for `resumeEmbedding()`.
+- `queryEmbeddedReport` gives `hits`, `generation` and `pendingRows`. Each hit has `state`: `ready` or `pending`.
+
+C uses `ZeEmbeddedNamespaceSpecV4` (`document_schedule` 0, 1 or 2), `ze_namespace_embedding_pause`, `ze_namespace_embedding_resume`, `ze_namespace_embedding_status` and `ze_query_embedded_report`. Rust uses `DocumentSchedule`, `pause_embedding`, `resume_embedding`, `embedding_status` and `query_embedded_report`.
+
+## Example
+
+```js
+const notes = openNamespace(root, 'notes', { ...spec, embeddingSchedule: 'paused' });
+notes.upsert([{ id: noteId, revision: 7n, text: transcript }]); // no model call
+const report = notes.queryEmbeddedReport({ text: 'delivery', leg: 'lexical', k: 5 });
+report.hits[0].state; // 'pending'
+report.pendingRows;   // 1n
+notes.resumeEmbedding();
+notes.embeddingStatus(); // { paused, inFlight, running, pending, lastErrorCode }
+```
+
+## Related
+
+- [Embedded namespaces](/volantis-db/docs/search/embedded-namespaces/)
+- [Query diagnostics](/volantis-db/docs/search/diagnostics/)
+- [Snapshots and backup](/volantis-db/docs/operate/snapshots-backup/)

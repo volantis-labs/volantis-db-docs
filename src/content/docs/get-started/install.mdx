@@ -1,0 +1,101 @@
+---
+title: Install
+description: Install Volantis DB for Python, Node.js, Rust, Swift or C, and check that the install works.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Install one package for your language, then run a short program to make sure that the native engine loads.
+
+## Install the package
+
+<Tabs syncKey="lang">
+  <TabItem label="Python">
+    Requires Python 3.11 or later, NumPy 2.0 or later and macOS 13 or later on Apple silicon. The wheel has no graph.
+
+    ```sh
+    python -m pip install volantis-db
+    ```
+  </TabItem>
+  <TabItem label="Node.js">
+    Requires Node.js 18 or later. On Windows, install the Visual C++ redistributable.
+
+    ```sh
+    npm install volantis-db
+    ```
+  </TabItem>
+  <TabItem label="Rust">
+    Requires Rust 1.93 or later. On Apple silicon, the text crate needs the Metal toolchain for the source build.
+
+    ```sh
+    cargo add volantis-db
+    cargo add volantis-db-text
+    xcodebuild -downloadComponent MetalToolchain
+    ```
+  </TabItem>
+  <TabItem label="Swift">
+    Requires macOS 14 or later. Add the package and use the product `VolantisDB`.
+
+    ```swift
+    .package(url: "https://github.com/volantis-labs/volantis-db", from: "0.1.0")
+    ```
+  </TabItem>
+  <TabItem label="C">
+    Download an archive from the GitHub release: `volantis-db-macos-arm64.tar.gz` (macOS 11 or later, no graph or text) or `volantis-db-graph-cypher-macos-arm64.tar.gz` (macOS 14 or later, graph and text). Link one archive, not the two.
+  </TabItem>
+</Tabs>
+
+## Check the install
+
+Each program prints the ABI version of the engine. The expected value is `1`.
+
+<Tabs syncKey="lang">
+  <TabItem label="Python">
+    ```sh
+    python -c "import volantis_db as ze; print(ze.ABI_VERSION, ze.TEXT_AVAILABLE)"
+    ```
+  </TabItem>
+  <TabItem label="Node.js">
+    ```sh
+    node -e "const ze = require('volantis-db'); console.log(ze.ABI_VERSION, ze.Store.graphSupported())"
+    ```
+  </TabItem>
+  <TabItem label="Rust">
+    ```rust
+    use volantis_db::lifecycle::{OpenOptions, Store};
+
+    fn main() -> Result<(), Box<dyn std::error::Error>> {
+        let store = Store::open("my-store", OpenOptions::default())?;
+        store.close()?;
+        println!("ok");
+        Ok(())
+    }
+    ```
+  </TabItem>
+  <TabItem label="Swift">
+    ```swift
+    import VolantisDB
+
+    print(VolantisStore.abiVersion)
+    ```
+  </TabItem>
+  <TabItem label="C">
+    ```c
+    #include "volantis_db.h"
+    #include <stdio.h>
+
+    int main(void) {
+        printf("%u\n", ze_abi_version());
+        return 0;
+    }
+    ```
+  </TabItem>
+</Tabs>
+
+The Rust program does not print an ABI version. It opens a store folder and closes it.
+
+## Related
+
+- [Requirements](/volantis-db/docs/get-started/requirements/)
+- [Text in, text out](/volantis-db/docs/get-started/text-in-text-out/)
+- [Windows](/volantis-db/docs/platforms/windows/)

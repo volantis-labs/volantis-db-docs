@@ -1,0 +1,71 @@
+---
+title: Model cache and offline use
+description: How Volantis DB downloads, checks and caches the model, and how to run without the network.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+The first model open downloads the pinned model one time, and later opens use the verified cache without the network.
+
+## Download and verification
+
+1. The first open downloads 347,613,712 bytes (about 348 MB) and a small manifest from Hugging Face.
+2. The engine checks the size and the SHA-256 hash of each file, then installs the files in the cache in one atomic step.
+3. Later opens check the manifest and the file metadata. If the metadata changed, the engine hashes the files again.
+
+## Cache folder
+
+The engine uses the first value that you set:
+
+1. The cache folder option of the open call.
+2. The `ZE_MODEL_CACHE` environment variable.
+3. `~/Library/Caches/volantis-db/models`.
+
+## Offline and other sources
+
+- Set the offline option, or `ZE_MODEL_OFFLINE=1`, to stop all network access. A cache miss is then an error (`ZE_ERR_NOT_FOUND`).
+- Set `ZE_MODEL_ENDPOINT` to download from a different HTTPS endpoint.
+- To skip the download, open a local `.zem` bundle by path: `TextStore.open` (Node.js, Rust, Swift), `open_text` (Python) or `ze_text_open` (C).
+
+## MLX cache limit
+
+On Apple silicon, MLX keeps a buffer cache for the full process. The first text open in the process sets the limit: the open option, else `ZE_MLX_CACHE_LIMIT_BYTES`, else 4 GiB. Zero disables the cache. A later open with a different explicit limit returns `ZE_ERR_MLX_CACHE_LIMIT_CONFLICT`. On a Mac with 8 GB of memory, use 512 MiB.
+
+## Example
+
+<Tabs syncKey="lang">
+  <TabItem label="Python">
+    ```python
+    store = ze.open_model("text-store", cache_dir="models", offline=True,
+                          mlx_cache_limit_bytes=512 << 20)
+    ```
+  </TabItem>
+  <TabItem label="Node.js">
+    ```js
+    const store = await TextStore.openModel({
+      path: './notes', cacheDir: './models', offline: true, mlxCacheLimitBytes: 512n << 20n,
+    });
+    ```
+  </TabItem>
+  <TabItem label="Rust">
+    ```rust
+    let mut options = ModelOpenOptions::default();
+    options.text = options.text.with_mlx_cache_limit_bytes(536_870_912);
+    options.cache_dir = Some("models".into());
+    options.offline = true;
+    let store = TextStore::open_model("text-store", &ModelRef::default_model(), options)?;
+    ```
+  </TabItem>
+  <TabItem label="Swift">
+    ```swift
+    let store = try await TextStore.open(at: url, cacheDirectory: models, offline: true,
+                                         mlxCacheLimitBytes: 512 << 20)
+    ```
+  </TabItem>
+</Tabs>
+
+## Related
+
+- [Model pair](/volantis-db/docs/models/model-pair/)
+- [Memory budgets](/volantis-db/docs/operate/memory/)
+- [Troubleshooting](/volantis-db/docs/help/troubleshooting/)

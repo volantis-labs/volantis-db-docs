@@ -1,0 +1,96 @@
+---
+title: Vector search
+description: Find the documents with the nearest vectors, from your own query vector or from query text.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Vector search gives the documents whose vectors are nearest to a query vector.
+
+You can supply your own `float32` vectors. Or you can use the text API: the `dense` leg embeds the query text with the query tower, then searches the document vectors. The text API runs on macOS only. In Python, a vector must be a `float32`, C-contiguous NumPy array.
+
+## How the engine searches
+
+Each sealed segment with 30,000 rows or more gets a Vamana graph. The graph search uses 4-bit Extended-RaBitQ codes to find candidates, then rescores the rows that it keeps with the full-precision vectors. Smaller segments and the unsealed rows use a scan.
+
+## Tiers
+
+| Tier | What the engine does |
+| --- | --- |
+| `auto` | Uses the graph of each sealed segment that has one. A segment without a graph can give 4-bit estimates. |
+| `exact` | Scores all full-precision vectors. |
+| `scan` | Scores all rows of the stored scan form of each segment. |
+| `graph` | Traverses the graph of each sealed segment. |
+
+If you set no tier, the engine selects. On a store without a graph, it scores with full precision.
+
+## When results are approximate
+
+A result is approximate when graph traversal selected candidates. Then `approximate` is `true`. `exactRescore` is `true` when all returned scores come from full-precision vectors. Use the `exact` tier when you must have the true nearest neighbours.
+
+## Example
+
+<Tabs syncKey="lang">
+  <TabItem label="Python">
+
+```python
+import numpy as np
+import volantis_db as ze
+
+vectors = np.asarray([[0.9, 0.1, 0.0, 0.0], [0.1, 0.9, 0.0, 0.0]], dtype=np.float32)
+with ze.open("my-store") as store:
+    store.ingest([1, 2], vectors)
+    query = np.asarray([0.88, 0.12, 0.05, 0.0], dtype=np.float32)
+    for hit in store.search(query, k=2, tier=ze.Tier.EXACT).hits:
+        print(hit.doc_id, hit.score)
+```
+
+  </TabItem>
+  <TabItem label="Node.js">
+
+```js
+// Text API: the dense leg embeds the query text.
+const { TextStore } = require('volantis-db');
+
+const store = await TextStore.openModel({ path: './notes' });
+const { hits, diagnostics } = await store.queryAsync({
+  text: 'get my money back', k: 3, legs: 'dense', tier: 'exact',
+});
+console.log(diagnostics.approximate, hits);
+store.close();
+```
+
+  </TabItem>
+  <TabItem label="Rust">
+
+```rust
+use volantis_db::ingest::{DocId, DocumentVersion, IngestBatch, IngestDocument, Revision, SearchRequest};
+use volantis_db::lifecycle::{CancelToken, OpenOptions, QueryControl, SearchOptions, Store};
+
+const VECTORS: [[f32; 4]; 2] = [[0.90, 0.10, 0.05, 0.00], [0.10, 0.90, 0.05, 0.00]];
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let store = Store::open("my-store", OpenOptions::default())?;
+    let docs = VECTORS.into_iter().enumerate().map(|(i, v)| IngestDocument::new(
+        DocumentVersion::new(DocId::new(i as u128 + 1), Revision::new(1)), v.to_vec())).collect();
+    store.ingest(IngestBatch::new(docs))?;
+    let query = [0.88, 0.12, 0.07, 0.02];
+    let result = store.search(SearchRequest::new(&query), 1, SearchOptions::default(),
+                              QueryControl::Cancel(CancelToken::new()))?;
+    for hit in result.candidates.iter() {
+        println!("{:?} {:.6}", hit.document().map(|d| d.doc_id().get()), hit.score());
+    }
+    store.close()?;
+    Ok(())
+}
+```
+
+  </TabItem>
+</Tabs>
+
+## Related
+
+- [Hybrid search](/volantis-db/docs/search/hybrid/)
+- [Filters and attributes](/volantis-db/docs/search/filters/)
+- [Query diagnostics](/volantis-db/docs/search/diagnostics/)
+- [Use your own vectors](/volantis-db/docs/models/own-vectors/)

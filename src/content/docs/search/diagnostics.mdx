@@ -1,0 +1,48 @@
+---
+title: Query diagnostics
+description: Read what a query did, check the health of a text store, and stop a query with a deadline or a token.
+---
+
+Each query result tells you the generation that the query read, the path that it used and the work that it did.
+
+## Fields of a query result
+
+| Field | Meaning |
+| --- | --- |
+| `generation` | The pinned store generation that the query read. |
+| `mode` | The legs that ran: `vector`, `lexical` or `hybrid`. Python gives a `QueryMode` integer. |
+| `approximate` | Graph traversal or another path that is not exhaustive selected candidates. |
+| `exactRescore` | All returned scores come from full-precision vectors. |
+| `budgetExhausted` | An execution budget fired. This includes a fallback to an exact answer. |
+| `fusion` | Fusion method, effective weight and rounds. Only when both legs ran. |
+| `dimsTouched`, `bytesRead`, `docsEvaluated`, `postingsDecoded` | Work counters. |
+
+The text API (`TextStore`) gives these fields in `diagnostics`, and `timings` only in timing builds. A Python `Store.query` result has the work counters. A Node.js `Store.query` result does not.
+
+## Health
+
+`health()` on a text store gives `status`: 0 unchecked (no full self-check is complete), 1 healthy, 2 degraded (a query fault stays, but storage is readable), 3 unhealthy (a persistence, format or resource fault stays). It also gives `pendingDocs`, `graphCoverage`, `segmentCount` and `unresolvedFaultCount`. C uses `ze_text_health`.
+
+## Deadlines and cancellation
+
+- `deadlineNs` is a relative deadline in nanoseconds. When it expires, the query fails with `ZE_ERR_TIMEOUT`.
+- A `CancellationToken` (Python `CancelToken`) stops a query with `ZE_ERR_CANCELLED`. Close each token after use.
+- Use a deadline or a token, not both.
+- Async calls in Node.js also accept an `AbortSignal`. An abort gives `ZE_ERR_CANCELLED`, never part of the results.
+
+## Example
+
+```js
+const result = store.query({ text: 'harbour', vector, k: 10 });
+console.log(result.generation, result.mode, result.approximate, result.exactRescore);
+
+const { diagnostics } = await text.queryAsync({ text: 'refund', k: 5, legs: 'hybrid', deadlineNs: 50_000_000n });
+console.log(diagnostics.docsEvaluated, text.health().status);
+```
+
+## Related
+
+- [Vector search](/volantis-db/docs/search/vector/)
+- [Hybrid search](/volantis-db/docs/search/hybrid/)
+- [Errors](/volantis-db/docs/reference/errors/)
+- [Verify and inspect a store](/volantis-db/docs/operate/verify-shell/)

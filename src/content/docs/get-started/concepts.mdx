@@ -1,0 +1,50 @@
+---
+title: Concepts
+description: Folders, namespaces, documents, revisions, generations and the single writer in Volantis DB.
+---
+
+Volantis DB keeps all data in a folder on disk, and each query reads one fixed state of that folder.
+
+## The folder is the database
+
+A store is a folder. Open the same path again to recover the committed state. Do not put a store in iCloud Drive, Dropbox or another synchronized folder.
+
+## Namespaces
+
+A namespace is a named store below a root folder, with its own schema: typed attributes and an optional vector space. Each namespace has its own write-ahead log. A batch is atomic only inside one namespace.
+
+## Documents
+
+- **ID**: an unsigned 128-bit integer that you select. The text API accepts IDs smaller than 2^96.
+- **Revision**: a higher revision replaces the document. The same revision writes nothing. A lower revision returns `ZE_ERR_STALE_REVISION`.
+- **Attributes**: typed values that filters use.
+- **Timestamp**: a value in your units. The engine does not read a clock.
+
+## Generations
+
+A write that changes data publishes a new generation. A query reads one generation from start to end, so a write during the query does not change its result. Each result reports its generation.
+
+## One writer
+
+A store has one writer. A second writable open of the same store returns `ZE_ERR_STORE_BUSY`. Different processes must use different stores.
+
+## Example
+
+```js
+const { openNamespace, listNamespaces } = require('volantis-db');
+
+const store = openNamespace('my-database', 'documents', {
+  attributes: [{ id: 1, name: 'category', type: 'dictionaryString' }],
+  vectorSpace: { dimensions: 2 },
+});
+store.upsert([{ id: 1n, revision: 1n, vector: new Float32Array([0.9, 0.1]),
+  attributes: [{ id: 1, type: 'string', value: 'example' }] }]);
+console.log(store.get([1n]), listNamespaces('my-database'));
+store.close();
+```
+
+## Related
+
+- [Durability](/volantis-db/docs/operate/durability/)
+- [Snapshots and backup](/volantis-db/docs/operate/snapshots-backup/)
+- [Filters and attributes](/volantis-db/docs/search/filters/)

@@ -1,0 +1,72 @@
+/* Geist (SIL Open Font License, src/assets/fonts/OFL.txt), served from this site: no font request goes to another server. */
+@font-face {
+  font-family: 'Geist';
+  src: url('../assets/fonts/Geist-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Serif';
+  src: url('../assets/fonts/GeistSerif-Variable.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --sl-font: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-serif: 'Geist Serif', ui-serif, Georgia, 'Times New Roman', serif;
+}
+
+/* Serif for titles. Geist Serif has one weight, thus no bold (a bold would be a fake one). */
+h1, h2, h3, h4, h5, h6,
+.site-title,
+.sl-markdown-content :is(h1, h2, h3, h4, h5, h6),
+.card .title,
+.right-sidebar-panel h2 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+h1, .sl-markdown-content h1 { letter-spacing: -0.02em; }
+
+/* Colours of volantislabs.dev and the Volantis DB logo: neutral greys, amber accent, navy text in light mode. */
+:root {
+  --sl-color-accent-low: #3d2a05;
+  --sl-color-accent: #f9a711;
+  --sl-color-accent-high: #fbd68d;
+  --sl-color-white: #f5f5f7;
+  --sl-color-gray-1: #e5e5ea;
+  --sl-color-gray-2: #c7c7cc;
+  --sl-color-gray-3: #8e8e93;
+  --sl-color-gray-4: #636366;
+  --sl-color-gray-5: #3a3a3c;
+  --sl-color-gray-6: #1d1d1f;
+  --sl-color-black: #111113;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #fdf1d6;
+  --sl-color-accent: #8a5a00; /* dark amber: readable as link text on the light background */
+  --sl-color-accent-high: #5e3d00;
+  --sl-color-white: #0e1a36; /* navy of the logo, for titles */
+  --sl-color-gray-1: #1d1d1f;
+  --sl-color-gray-2: #3a3a3c;
+  --sl-color-gray-3: #6e6e73;
+  --sl-color-gray-4: #8e8e93;
+  --sl-color-gray-5: #c7c7cc;
+  --sl-color-gray-6: #e5e5ea;
+  --sl-color-gray-7: #f5f5f7;
+  --sl-color-black: #fbfbfd;
+}
+
+.sl-markdown-content kbd {
+  padding: 0.1em 0.45em;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.35em;
+  background: var(--sl-color-gray-7, var(--sl-color-gray-6));
+  font-family: var(--sl-font);
+  font-size: 0.9em;
+  white-space: nowrap;
+}

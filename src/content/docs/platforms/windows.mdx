@@ -1,0 +1,46 @@
+---
+title: Windows
+description: What Volantis DB runs on Windows x64, what it does not run, and what a Windows machine needs.
+---
+
+The Volantis DB engine, the C ABI and the Node.js package run natively on Windows 10 and 11 x64.
+
+## What runs on Windows x64
+
+| Part | Status |
+| --- | --- |
+| Engine and Rust crate `volantis-db` | Yes |
+| C ABI | Yes. Build it from source with `cargo build -p volantis-db-ffi`. |
+| Node.js prebuild | Yes. Node-API 8 or later, with graph support. |
+| Electron prebuild | Yes. Electron 44 only. |
+| Text API (`TextStore`, embedded namespaces) | No. An open returns `ZE_ERR_UNSUPPORTED`. |
+| Python wheel | No |
+| SDK archive | No |
+
+## Rules
+
+- The Node.js addon links the Visual C++ runtime. Install the Visual C++ redistributable on each machine.
+- The on-disk format is the same on Windows and macOS. Each platform checks the format against the same portable fixture. A copy from macOS to Windows was not tested on a pair of machines.
+- The published benchmarks were measured on Apple silicon. They were not measured on Windows.
+- The crash test (a forced stop with `TerminateProcess`) runs on Windows in CI.
+- Full-text search and vector search with your own vectors work on Windows. Graph node text is in the full-text index.
+
+## Example
+
+```js
+const { Store, TextStore, VolantisError } = require('volantis-db');
+
+try {
+  await TextStore.openModel({ path: './notes' });
+} catch (error) {
+  // On Windows: ZE_ERR_UNSUPPORTED, "text API is available on macOS only"
+  if (!(error instanceof VolantisError) || error.code !== 'ZE_ERR_UNSUPPORTED') throw error;
+}
+console.log(Store.graphSupported()); // true on win32-x64
+```
+
+## Related
+
+- [Electron](/volantis-db/docs/platforms/electron/)
+- [C ABI](/volantis-db/docs/platforms/c-abi/)
+- [Requirements](/volantis-db/docs/get-started/requirements/)

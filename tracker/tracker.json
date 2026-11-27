@@ -1,0 +1,247 @@
+{
+  "version": 2,
+  "exported_at": "2026-11-27T17:53:22.673Z",
+  "prefix": "VDOCS",
+  "epics": [
+    {
+      "id": 1,
+      "name": "Foundation",
+      "description": "Repo, tracker, Starlight skeleton, Worker config, checks, first deploy.",
+      "created_at": "2026-11-27T17:36:04.332Z",
+      "updated_at": "2026-11-27T17:36:04.332Z"
+    },
+    {
+      "id": 2,
+      "name": "English content",
+      "description": "The English pages. Rules: one task per page, about 200 words, example first, STE, every statement checked against ../volantis-db.",
+      "created_at": "2026-11-27T17:36:04.371Z",
+      "updated_at": "2026-11-27T17:36:04.371Z"
+    },
+    {
+      "id": 3,
+      "name": "Launch",
+      "description": "GitHub repo, Cloudflare Worker and route, main-site links, sitemap.",
+      "created_at": "2026-11-27T17:36:04.411Z",
+      "updated_at": "2026-11-27T17:36:04.411Z"
+    }
+  ],
+  "tickets": [
+    {
+      "id": 1,
+      "key": "VDOCS-1",
+      "title": "Set up the repo, tracker and Starlight skeleton from moxie-docs",
+      "description": "",
+      "status": "done",
+      "type": "story",
+      "epic_id": 1,
+      "themes": [
+        "infra"
+      ],
+      "labels": [],
+      "resolution": "Copied the moxie-docs setup: Starlight, Geist fonts, custom.css (amber accent, navy titles), Footer, links validator, check-docs.mjs (English only, counts indented code in Tabs as code), tracker (prefix VDOCS), AGENTS.md. npm ci, build and check pass.",
+      "created_at": "2026-11-27T17:36:04.452Z",
+      "updated_at": "2026-11-27T17:49:08.219Z",
+      "closed_at": "2026-11-27T17:49:08.218Z"
+    },
+    {
+      "id": 2,
+      "key": "VDOCS-2",
+      "title": "Worker volantis-db-docs with route volantislabs.dev/volantis-db/docs*",
+      "description": "",
+      "status": "done",
+      "type": "story",
+      "epic_id": 1,
+      "themes": [
+        "infra"
+      ],
+      "labels": [],
+      "resolution": "wrangler.jsonc: Worker volantis-db-docs, assets base_path /volantis-db/docs, routes volantislabs.dev and www. Verified locally with wrangler dev on port 8789 behind a router that mirrors the routes. Deploy is VDOCS-8.",
+      "created_at": "2026-11-27T17:36:04.493Z",
+      "updated_at": "2026-11-27T17:49:08.263Z",
+      "closed_at": "2026-11-27T17:49:08.262Z"
+    },
+    {
+      "id": 3,
+      "key": "VDOCS-3",
+      "title": "Pages: Get started and Models",
+      "description": "",
+      "status": "done",
+      "type": "story",
+      "epic_id": 2,
+      "themes": [
+        "content"
+      ],
+      "labels": [],
+      "resolution": "8 pages (Get started, Models). Checked against ../volantis-db source. Conflicts recorded in tasks/todo.md of the site repo.",
+      "created_at": "2026-11-27T17:36:04.535Z",
+      "updated_at": "2026-11-27T17:49:08.304Z",
+      "closed_at": "2026-11-27T17:49:08.303Z"
+    },
+    {
+      "id": 4,
+      "key": "VDOCS-4",
+      "title": "Pages: Search",
+      "description": "",
+      "status": "done",
+      "type": "story",
+      "epic_id": 2,
+      "themes": [
+        "content"
+      ],
+      "labels": [],
+      "resolution": "6 pages (Search) plus fixes to search/hybrid.mdx: TextStore hybrid is a weighted sum with the bundle alpha; embedded namespaces use RRF k=60 (sample scores 1/61, 1/62).",
+      "created_at": "2026-11-27T17:36:04.582Z",
+      "updated_at": "2026-11-27T17:49:08.345Z",
+      "closed_at": "2026-11-27T17:49:08.344Z"
+    },
+    {
+      "id": 5,
+      "key": "VDOCS-5",
+      "title": "Pages: Graph and Platforms",
+      "description": "",
+      "status": "done",
+      "type": "story",
+      "epic_id": 2,
+      "themes": [
+        "content"
+      ],
+      "labels": [],
+      "resolution": "8 pages (Graph, Platforms). Node examples ran on volantis-db 0.1.0; c-vec compiled and ran.",
+      "created_at": "2026-11-27T17:36:04.621Z",
+      "updated_at": "2026-11-27T17:49:08.389Z",
+      "closed_at": "2026-11-27T17:49:08.389Z"
+    },
+    {
+      "id": 6,
+      "key": "VDOCS-6",
+      "title": "Pages: Operate, Reference and Help",
+      "description": "",
+      "status": "done",
+      "type": "story",
+      "epic_id": 2,
+      "themes": [
+        "content"
+      ],
+      "labels": [],
+      "resolution": "12 pages (Operate, Reference, Help). Fixed: enableGraph lowers maxResidentBytes to 256 MiB, no option needed (source stats.rs enable_graph_ceiling, and a run with the default budget).",
+      "created_at": "2026-11-27T17:36:04.664Z",
+      "updated_at": "2026-11-27T17:49:08.431Z",
+      "closed_at": "2026-11-27T17:49:08.430Z"
+    },
+    {
+      "id": 7,
+      "key": "VDOCS-7",
+      "title": "Review pass: check every statement against ../volantis-db",
+      "description": "",
+      "status": "done",
+      "type": "story",
+      "epic_id": 2,
+      "themes": [
+        "content"
+      ],
+      "labels": [],
+      "resolution": "Cross-page check of commit tiers, fusion, default legs, budgets; spot runs of durability, budget and graph examples on the engine; build link check and a crawl of 53 URLs through the local router: all 200.",
+      "created_at": "2026-11-27T17:36:04.706Z",
+      "updated_at": "2026-11-27T17:49:08.472Z",
+      "closed_at": "2026-11-27T17:49:08.471Z"
+    },
+    {
+      "id": 8,
+      "key": "VDOCS-8",
+      "title": "Create GitHub repo volantis-labs/volantis-db-docs (public, like moxie-docs) and push main",
+      "description": "",
+      "status": "in_progress",
+      "type": "story",
+      "epic_id": 3,
+      "themes": [
+        "infra"
+      ],
+      "labels": [],
+      "resolution": null,
+      "created_at": "2026-11-27T17:36:04.749Z",
+      "updated_at": "2026-11-27T17:53:22.550Z",
+      "closed_at": null
+    },
+    {
+      "id": 9,
+      "key": "VDOCS-9",
+      "title": "Main site: remove /volantis-db/docs/ page, point links to the docs, add sitemap to robots.txt",
+      "description": "",
+      "status": "done",
+      "type": "story",
+      "epic_id": 3,
+      "themes": [
+        "infra"
+      ],
+      "labels": [],
+      "resolution": "Main site: removed public/volantis-db/docs/, links point to docs pages, robots.txt has the docs sitemap. Uncommitted in volantislabs.github.io.",
+      "created_at": "2026-11-27T17:36:04.792Z",
+      "updated_at": "2026-11-27T17:49:08.514Z",
+      "closed_at": "2026-11-27T17:49:08.514Z"
+    },
+    {
+      "id": 10,
+      "key": "VDOCS-10",
+      "title": "Create the Cloudflare Worker volantis-db-docs from the GitHub repo, with the route volantislabs.dev/volantis-db/docs* (owner, Cloudflare dashboard)",
+      "description": "",
+      "status": "todo",
+      "type": "story",
+      "epic_id": 3,
+      "themes": [
+        "infra"
+      ],
+      "labels": [],
+      "resolution": null,
+      "created_at": "2026-11-27T17:53:22.592Z",
+      "updated_at": "2026-11-27T17:53:22.592Z",
+      "closed_at": null
+    },
+    {
+      "id": 11,
+      "key": "VDOCS-11",
+      "title": "Deploy the main-site change (remove /volantis-db/docs/ page) together with the docs Worker",
+      "description": "",
+      "status": "todo",
+      "type": "story",
+      "epic_id": 3,
+      "themes": [
+        "infra"
+      ],
+      "labels": [],
+      "resolution": null,
+      "created_at": "2026-11-27T17:53:22.634Z",
+      "updated_at": "2026-11-27T17:53:22.634Z",
+      "closed_at": null
+    }
+  ],
+  "dependencies": [
+    {
+      "ticket_id": 7,
+      "blocked_by_id": 3
+    },
+    {
+      "ticket_id": 7,
+      "blocked_by_id": 4
+    },
+    {
+      "ticket_id": 7,
+      "blocked_by_id": 5
+    },
+    {
+      "ticket_id": 7,
+      "blocked_by_id": 6
+    },
+    {
+      "ticket_id": 8,
+      "blocked_by_id": 7
+    },
+    {
+      "ticket_id": 10,
+      "blocked_by_id": 8
+    },
+    {
+      "ticket_id": 11,
+      "blocked_by_id": 10
+    }
+  ]
+}

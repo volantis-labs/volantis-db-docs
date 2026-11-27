@@ -1,0 +1,87 @@
+---
+title: Durability
+description: Select how the engine syncs writes to disk, and know what a crash or a power cut can remove.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+The durability mode and the commit tier control which acknowledged writes stay after a crash or a power cut.
+
+## Modes and tiers
+
+| Mode | Behavior |
+| --- | --- |
+| `derived` (default) | The engine does not sync and ignores the commit tier. Use it when you can rebuild the store from a different source. |
+| `durable` | The engine applies the commit tier. Use it when the store is the only copy of the data. |
+| `attached` | Reserved. Version 1 returns `ZE_ERR_UNSUPPORTED`. |
+
+| Tier (`durable` mode only) | Sync |
+| --- | --- |
+| `none` | No sync, the same as `derived`. |
+| `ordered` | Platform write barrier. Windows uses a full flush. |
+| `durable` | Full sync to the storage media. This is the slowest tier. |
+
+The default tier is `ordered` in Rust and Python, and `none` in Node.js, Swift and C. Set the tier when you select `durable`.
+
+## What stays after a failure
+
+- **Killed process or app crash:** every write call that returned stays, in all modes.
+- **Power cut or kernel panic** with no sync: recent acknowledged writes can go. Recovery cuts the log at the first bad checksum, so the store stays valid.
+
+One write call is one atomic batch: after a crash, you see all of it or none of it.
+
+## Rules
+
+- Each store has one writer. A second writer gets `ZE_ERR_STORE_BUSY`.
+- Do not put a store in iCloud Drive, Dropbox or a different synchronized folder.
+
+## Example
+
+<Tabs syncKey="lang">
+  <TabItem label="Python">
+    ```python
+    import volantis_db as ze
+
+    with ze.open("my-store", durability="durable", commit_tier="durable") as store:
+        print(store.stats().wal_bytes)
+    ```
+  </TabItem>
+  <TabItem label="Node.js">
+    ```js
+    const { Store } = require('volantis-db');
+
+    const store = new Store('./my-store', { durability: 'durable', commitTier: 'durable' });
+    ```
+  </TabItem>
+  <TabItem label="Rust">
+    ```rust
+    use volantis_db::lifecycle::durability::{CommitTier, DurabilityMode};
+    use volantis_db::lifecycle::{OpenOptions, Store};
+
+    let options = OpenOptions::new().with_durability(DurabilityMode::Durable, CommitTier::Durable);
+    let store = Store::open("my-store", options)?;
+    ```
+  </TabItem>
+  <TabItem label="Swift">
+    ```swift
+    let options = OpenOptions(durabilityMode: .durable, commitTier: .durable)
+    let store = try await VolantisStore.open(at: path, options: options)
+    ```
+  </TabItem>
+  <TabItem label="C">
+    ```c
+    ZeOpenRequest open = { .abi_size = sizeof(open) };
+    open.path = (const uint8_t *)path; open.path_len = strlen(path);
+    open.durability_mode = 1;  /* 0 derived, 1 durable, 2 attached */
+    open.commit_tier = 2;      /* 0 none, 1 ordered, 2 durable */
+    open.reader_drain_timeout_ms = 5000;
+    open.max_resident_bytes = 512u << 20; open.max_temp_bytes = 512u << 20;
+    ```
+  </TabItem>
+</Tabs>
+
+## Related
+
+- [Snapshots and backup](/volantis-db/docs/operate/snapshots-backup/)
+- [Batches across namespaces](/volantis-db/docs/operate/batches/)
+- [Verify a store](/volantis-db/docs/operate/verify-shell/)

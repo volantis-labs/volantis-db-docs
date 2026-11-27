@@ -1,0 +1,66 @@
+---
+title: Full-text search
+description: Rank documents by BM25 over their stored text, with type-ahead prefixes and marked snippets.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Full-text search ranks the documents by BM25 (`k1` 1.2, `b` 0.75) over the text that you store with each document.
+
+## Query operators
+
+- The bindings (Python, Node.js, Swift, C) search for terms. A document matches if it has one or more of the terms.
+- Set `lastAsPrefix` (Python `last_as_prefix`) to use the last term as a prefix, for type-ahead.
+- A quoted phrase is not a phrase query. The engine searches for each term of the phrase.
+- Only Rust has more operators in `LexicalQuery`: `Phrase` with a slop, `Prefix`, `TermsWithPrefix`, `Fuzzy` (2 edits maximum) and `Phonetic`.
+
+## Tokenizer
+
+| Text | Result |
+| --- | --- |
+| Words | English Snowball stemming and Lucene English stopwords. The stemmer is English only. |
+| `Café`, `CAFÉ`, `ｃａｆｅ` | NFKC, case folding and accent removal give `cafe`. |
+| `C++`, `F#`, `i-485` | One term. The engine also indexes the parts of an identifier. |
+| Chinese, Japanese, Korean | Overlapping bigrams. |
+| `twenty five` | Also matches `25`. |
+
+A namespace has one tokenizer profile: `textDefault` (default), `voice` for transcripts, or `code`. The `code` profile keeps stopwords, does no stemming and does not change number words. The store keeps the profile. If you reopen with a different profile, the open fails with `ZE_ERR_EPOCH_MISMATCH`.
+
+## Warm-up and snippets
+
+Call `warmLexical` (Python `warm_lexical`) after open to prepare the lexical caches. A write cancels this preparation, so warm again after writes.
+
+Set `snippetBytes` (Python `snippet_bytes`) to get an excerpt of each hit, with the matched terms marked.
+
+## Example
+
+<Tabs syncKey="lang">
+  <TabItem label="Python">
+
+```python
+store.warm_lexical()
+result = store.query(text="harb", k=10, last_as_prefix=True, snippet_bytes=120)
+for hit in result.hits:
+    print(hit.doc_id, hit.lexical_bm25, hit.snippet.text if hit.snippet else None)
+```
+
+  </TabItem>
+  <TabItem label="Node.js">
+
+```js
+await store.warmLexicalAsync();
+const { hits } = store.query({ text: 'harb', k: 10, lastAsPrefix: true, snippetBytes: 120 });
+for (const { id, snippet } of hits) {
+  const marked = snippet?.highlights.map(({ start, end }) => snippet.text.slice(start, end));
+  console.log(id, marked);
+}
+```
+
+  </TabItem>
+</Tabs>
+
+## Related
+
+- [Hybrid search](/volantis-db/docs/search/hybrid/)
+- [Vector search](/volantis-db/docs/search/vector/)
+- [Filters and attributes](/volantis-db/docs/search/filters/)

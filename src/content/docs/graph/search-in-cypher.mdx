@@ -1,0 +1,64 @@
+---
+title: Search inside Cypher
+description: Call vector, full-text and hybrid search from a Cypher statement and join the hits to the graph.
+---
+
+The `ze.*` procedures run a search inside a Cypher statement, so one query can find documents and walk the graph from them.
+
+## Procedures
+
+| Procedure | `YIELD` fields |
+| --- | --- |
+| `ze.vector_search(vector, k, mode [, eligible])` | `node`, `distance` |
+| `ze.text_search(text, k [, eligible])` | `node`, `score` |
+| `ze.hybrid_search(vector, text, k, mode [, eligible])` | `node`, `score`, `vector_distance`, `lexical_score` |
+
+## Rules
+
+- `k` is 1 to 4,096. `mode` is `default`, `auto`, `exact`, `scan` or `graph`.
+- On an [embedded namespace](/volantis-db/docs/search/embedded-namespaces/), a text argument replaces the vector: `ze.hybrid_search($text, 5, 'exact')`. The engine embeds the text.
+- Each embedded document is a node with the label `Document`. Its ID is the document ID, so a relationship can target it with a `bigint`.
+- `ze.stored_text` does not return the text of an embedded document.
+- Text on a graph node is in the full-text index when the write returns. `ze.text_search` finds it.
+- `eligible` is `[]` or a `collect(DISTINCT node)` from an earlier `WITH`. It limits the search to those nodes.
+- One statement accepts a maximum of eight search calls. A search cannot be in a statement that writes.
+
+## Example
+
+This example ran on Volantis DB 0.1.0 on macOS (Node.js).
+
+```js
+const { openNamespace, TextStore } = require('volantis-db');
+
+const db = openNamespace('./meetings-db', 'meetings',
+  { embeddedModel: TextStore.defaultModel }, { maxResidentBytes: 268435456n });
+try {
+  db.enableGraph();
+  // The notes are documents. The engine embeds them and indexes the words.
+  db.upsert([{ id: 101n, revision: 1n,
+    text: 'Pricing review. We agreed to raise the Pro price in March.' }]);
+  // People and meetings are graph nodes. Edges can point at document ids.
+  db.graphApply([
+    { kind: 'node', operation: 'create', namespace: 'people', key: 'Priya',
+      revision: 1n, labels: ['Person'], properties: { name: 'Priya' } },
+    { kind: 'node', operation: 'create', namespace: 'meetings', key: 'pricing',
+      revision: 1n, labels: ['Meeting'], properties: { title: 'Pricing review' } },
+    { kind: 'relationship', operation: 'create', namespace: 'notes', key: 'pricing',
+      revision: 1n, type: 'HAS_NOTES', source: { local: 1 }, target: 101n },
+    { kind: 'relationship', operation: 'create', namespace: 'attended', key: 'Priya/pricing',
+      revision: 1n, type: 'ATTENDED', source: { local: 0 }, target: { local: 1 } },
+  ]);
+  const { rows } = db.cypher(`
+    CALL ze.hybrid_search($q, 3, 'exact') YIELD node, score
+    MATCH (m:Meeting)-[:HAS_NOTES]->(node), (p:Person)-[:ATTENDED]->(m)
+    RETURN m.title AS meeting, score, collect(p.name) AS people
+    ORDER BY score DESC`, { q: 'who talked about pricing?' });
+  console.log(rows); // [['Pricing review', 0.9..., ['Priya']]]
+} finally { db.close(); }
+```
+
+## Related
+
+- [Hybrid search](/volantis-db/docs/search/hybrid/)
+- [Cypher profile](/volantis-db/docs/graph/cypher/)
+- [Embedded namespaces](/volantis-db/docs/search/embedded-namespaces/)

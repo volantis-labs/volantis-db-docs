@@ -1,0 +1,67 @@
+---
+title: Write nodes and relationships
+description: Create, replace, delete and recreate graph nodes and relationships in one atomic graphApply call.
+---
+
+`graphApply` writes a list of node and relationship items in one atomic transaction and returns one receipt for each item.
+
+## Items
+
+Each item has `kind` (`node` or `relationship`), `operation`, `namespace`, `key` and `revision`. The pair `(namespace, key)` identifies the item.
+
+| Operation | What it needs | Result |
+| --- | --- | --- |
+| `create` | A new key. A node can set `id`. | A new item |
+| `put` | `expectedId` | Replaces the full image. Omitted labels, properties and text become empty. |
+| `delete` | `expectedId`. A node with relationships also needs `detach: true`. | Deletes the item |
+| `recreate` | `expectedDeletionRevision` | A new item on a deleted key |
+
+A relationship also needs `type`, `source` and `target`. An endpoint is a node ID (`bigint`) or `{ local: index }`, an item in the same call. A node can have `labels`, `properties`, `text`, `vector` and `attributes`.
+
+## Revisions and receipts
+
+- A revision is a positive 64-bit `bigint`. A lower revision fails with `ZE_ERR_STALE_REVISION`.
+- An exact retry of the same items returns the disposition `Replayed`.
+- A receipt has `item`, `kind`, `id`, `disposition`, `deleted`, `revision` and `generation`.
+- An error also has a `disposition`. Read it before you retry.
+
+## Limits
+
+One call accepts a maximum of 16,384 items and 8 MiB of encoded input. The engine also checks a 32 MiB preparation allowance.
+
+## Example
+
+```js
+const items = [
+  { kind: 'node', operation: 'create', namespace: 'tasks', key: 'write-docs',
+    revision: 1n, labels: ['Task'], properties: { title: 'Write docs', done: false } },
+  { kind: 'node', operation: 'create', namespace: 'people', key: 'ana',
+    revision: 1n, labels: ['Person'], properties: { name: 'Ana' } },
+  { kind: 'relationship', operation: 'create', namespace: 'owns', key: 'ana/write-docs',
+    revision: 1n, type: 'OWNS', source: { local: 1 }, target: { local: 0 } },
+];
+const { receipts } = store.graphApply(items);         // Committed
+store.graphApply(items);                              // Replayed
+store.graphApply([{ kind: 'node', operation: 'put', namespace: 'tasks', key: 'write-docs',
+  revision: 2n, expectedId: receipts[0].id, labels: ['Task'],
+  properties: { title: 'Write docs', done: true } }]);
+```
+
+## Relationship type policies
+
+Set policies when you create a new store. You cannot change them later.
+
+```js
+const store = new Store('./files', {
+  relationshipTypes: [{ type: 'IN_FOLDER', onDelete: 'restrict' }],
+  maxResidentBytes: 268435456n,
+});
+```
+
+`restrict` refuses to delete a parent while a child points to it. `cascade` also deletes the dependent child nodes. The rules apply to Cypher `DELETE` too.
+
+## Related
+
+- [Enable the graph](/volantis-db/docs/graph/enable/)
+- [Cypher profile](/volantis-db/docs/graph/cypher/)
+- [Limits](/volantis-db/docs/reference/limits/)

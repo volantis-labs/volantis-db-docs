@@ -1,0 +1,34 @@
+---
+title: APIs by language
+description: The package, the main entry points and the full binding guide for each language.
+---
+
+Each language has one package, a small set of entry points, and a full guide on GitHub.
+
+## Bindings
+
+| Language | Package | Main entry points | Guide |
+| --- | --- | --- | --- |
+| Python | `volantis-db` (PyPI), module `volantis_db` | `open`, `open_namespace`, `open_model`, `namespace_batch`, `verify` | [Python guide](https://github.com/volantis-labs/volantis-db/blob/main/bindings/python/README.md) |
+| Node.js | `volantis-db` (npm) | `Store`, `openNamespaceAsync`, `TextStore.openModel`, `namespaceBatch`, `verify` | [Node.js guide](https://github.com/volantis-labs/volantis-db/blob/main/bindings/node/README.md) |
+| Rust | `volantis-db` | `lifecycle::Store::open`, `lifecycle::OpenOptions`, `lifecycle::namespace_batch` | [Rust guide](https://github.com/volantis-labs/volantis-db/blob/main/crates/volantis-db/README.md) |
+| Rust, text | `volantis-db-text` | `TextStore::open_model`, `TextStore::open_default_model` | [Text crate guide](https://github.com/volantis-labs/volantis-db/blob/main/crates/volantis-db-text/README.md) |
+| Swift | Swift package, product `VolantisDB` | `VolantisStore.open(at:)`, `VolantisStore.openNamespace`, `TextStore.open(at:)`, `VolantisStore.verify(at:)` | [Swift guide](https://github.com/volantis-labs/volantis-db/blob/main/bindings/swift/README.md) |
+| C | `volantis_db.h` in the release archives | `ze_open`, `ze_namespace_open`, `ze_text_open_model`, `ze_query`, `ze_close` | [C header](https://github.com/volantis-labs/volantis-db/blob/main/crates/volantis-db-ffi/include/volantis_db.h) |
+| Cypher | `volantis-db-cypher` (source build only) | `cypher` (Node.js, Swift), `ze_store_cypher` (C) | [Cypher profile](https://github.com/volantis-labs/volantis-db/blob/main/crates/volantis-db-cypher/CYPHER_PROFILE.md) |
+
+The Python wheel has no graph. The text API runs on macOS only.
+
+## Example
+
+```sh
+python -m pip install volantis-db
+npm install volantis-db
+cargo add volantis-db volantis-db-text
+```
+
+## Related
+
+- [Install](/volantis-db/docs/get-started/install/)
+- [Requirements](/volantis-db/docs/get-started/requirements/)
+- [Error codes](/volantis-db/docs/reference/errors/)

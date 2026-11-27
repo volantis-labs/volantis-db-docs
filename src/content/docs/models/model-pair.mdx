@@ -1,0 +1,38 @@
+---
+title: Model pair
+description: The default asymmetric model pair, its two towers, prefixes, token limits and languages.
+---
+
+The default model is a pair of two towers that put queries and documents into one 384-dimension vector space.
+
+The pin is [`volantis-labs/volantis-db-v98-e5-small`](https://huggingface.co/volantis-labs/volantis-db-v98-e5-small/blob/5909e5a5985f1c727766f7b50a713cfbe043256c/README.md) at revision `5909e5a5985f1c727766f7b50a713cfbe043256c`.
+
+## The two towers
+
+| Tower | Model | Parameters | Prefix | Maximum tokens |
+| --- | --- | ---: | --- | ---: |
+| Query | v98-8-r1, an 8-layer BERT with a 98,304-piece vocabulary | 52,142,592 | `query: ` | 96 |
+| Document | [`intfloat/multilingual-e5-small`](https://huggingface.co/intfloat/multilingual-e5-small), not changed | 117,505,920 | `passage: ` | 512 |
+
+## Why the pair is asymmetric
+
+The engine embeds a document one time, when you write it. It embeds a query each time that you search. The query tower is smaller, so each query costs less work. The two towers give vectors in the same space, so the dot product compares them.
+
+## Facts
+
+- The engine adds the prefix. Send the raw text.
+- The token limits include the prefix and the two special tokens.
+- The engine cuts a query at 96 tokens. In the text API, ingest rejects a document longer than 512 tokens, unless you set a chunk size.
+- Both towers use mean pooling and L2 normalization.
+- On Apple silicon, the towers run in FP16 on MLX. On Intel Macs, they run in FP32 on the CPU, from the same bundle.
+- Target languages: en, es, fr, de, pt, it, ru, zh, ja, ko, hi, ar, id, vi. Quality decreases for other languages.
+
+:::caution[Dutch queries]
+Dutch queries lose quality. On Belebele nld, nDCG@10 is 0.764. With e5 as the query tower, it is 0.929.
+:::
+
+## Related
+
+- [Model cache and offline use](/volantis-db/docs/models/cache-offline/)
+- [Earlier models](/volantis-db/docs/models/earlier-models/)
+- [Embedded namespaces](/volantis-db/docs/search/embedded-namespaces/)

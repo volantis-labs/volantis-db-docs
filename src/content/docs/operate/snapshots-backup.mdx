@@ -1,0 +1,51 @@
+---
+title: Snapshots and backup
+description: Pin a stable read view, or write a consistent copy of a store while the application continues to write.
+---
+
+A snapshot gives you a stable read view or a consistent copy of a store, and the application can continue to write.
+
+## APIs
+
+| Task | Node.js | Rust | C |
+| --- | --- | --- | --- |
+| Pin a read-only view, with no copy | `openSnapshot()` | `Store::open_snapshot` | `ze_open_snapshot` |
+| Write a copy to a directory | `snapshot(target)`, `snapshotAsync`, `backupAsync` | `Store::write_snapshot` | `ze_snapshot` |
+
+Python and Swift have no snapshot API. Swift has `exportJSONLines(to:fields:)` and `importJSONLines(from:)`.
+
+## Read view
+
+- The source handle must be writable. The view creates no files.
+- The view stays readable after the source closes.
+- Close each view. While a view is open, `purge()` and `deleteWhere()` return `ZE_ERR_STORE_BUSY`.
+
+## Copy
+
+- The target must not exist, or must be an empty directory. Its parent must exist. It must not be in the store.
+- The copy holds the store at one generation. Writes during the copy are not in it.
+- The copy is an ordinary store directory. For an embedded namespace, it holds the source text and the vectors.
+- A failed copy never creates the target. After a crash, you can delete a hidden `.<name>.snapshot-*.tmp` directory.
+- While a physical purge is pending, the call returns `ZE_ERR_UNSUPPORTED`.
+
+In Swift, `OpenOptions.excludeFromBackup` is `true` by default, so system backups do not include the store directory.
+
+## Example
+
+```js
+const view = store.openSnapshot();
+try {
+  const page = view.scan({ limit: 100 });
+} finally {
+  view.close();
+}
+
+const { generation } = await store.backupAsync('/Volumes/Backup/notes-2026-11-27');
+const restored = openNamespace('/Volumes/Backup', 'notes-2026-11-27', spec, { readOnly: true });
+```
+
+## Related
+
+- [Durability](/volantis-db/docs/operate/durability/)
+- [Delete and purge](/volantis-db/docs/operate/delete-purge/)
+- [Verify a store](/volantis-db/docs/operate/verify-shell/)

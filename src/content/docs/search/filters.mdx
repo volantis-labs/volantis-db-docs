@@ -1,0 +1,87 @@
+---
+title: Filters and attributes
+description: Declare typed attributes on a namespace and filter every search leg with them.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+A filter limits a search to the documents whose attributes match a condition.
+
+## Declare the attributes
+
+Declare the attributes in the namespace spec. Each attribute has an `id`, a `name`, a type and an optional `nullable` flag. The types are `u64`, `i64`, `f64`, `bool`, `dictionaryString`, `rawString` and `id128`. Python uses `ze.AttributeType.U64` and the other names in upper case. On reopen, you can add a new attribute only if it is nullable.
+
+## Operators
+
+| Node.js `op` | Python | Condition |
+| --- | --- | --- |
+| `eq`, `notEq` | `Filter.eq`, `Filter.not_eq` | Equal, not equal |
+| `in`, `notIn` | `Filter.in_`, `Filter.not_in` | In a set, not in a set |
+| `range` | `Filter.range_` | Between a lower and an upper value, inclusive or exclusive |
+| `exists`, `isNull` | `Filter.exists`, `Filter.is_null` | Has a value, is null |
+| `and`, `or`, `not` | `Filter.and_`, `Filter.or_`, `Filter.not_` | Combine filters |
+
+Node.js filters use the `attributeId`. Python filters accept the name or the id.
+
+## Where filters apply
+
+The engine applies the filter on every leg before ranking and fusion. On a graph, the traversal checks the filter. If the filter is too narrow for the graph, the engine gives an exact answer from the matching rows.
+
+A timestamp range also limits a query: Node.js `timestampRange: { start, end }`, Python `timestamp_range=(start, end)` on `query_embedded`. The start is inclusive and the end is exclusive. The engine combines the range and the filter with AND.
+
+## Example
+
+<Tabs syncKey="lang">
+  <TabItem label="Python">
+
+```python
+import numpy as np
+import volantis_db as ze
+
+kind = ze.AttributeType.DICTIONARY_STRING
+spec = ze.NamespaceSpec(attributes=(ze.AttributeDefinition(1, "lang", kind),),
+                        vector_space=ze.VectorSpace(4))
+
+def doc(doc_id, vector, lang):
+    return ze.StoredDocument(doc_id, vector=np.asarray(vector, dtype=np.float32),
+                             attributes=(ze.AttributeValue(1, kind, lang),))
+
+with ze.open_namespace("my-db", "docs", spec) as store:
+    store.upsert([doc(1, [0.9, 0.1, 0, 0], "en"), doc(2, [0.1, 0.9, 0, 0], "de"),
+                  doc(3, [0.8, 0.2, 0.1, 0], "en")])
+    query = np.asarray([0.88, 0.12, 0.05, 0.0], dtype=np.float32)
+    for hit in store.search(query, k=2, filter=ze.Filter.eq("lang", "en"),
+                            tier=ze.Tier.EXACT).hits:
+        print(hit.doc_id, hit.score)
+```
+
+  </TabItem>
+  <TabItem label="Node.js">
+
+```ts
+import { openNamespaceAsync, TextStore } from 'volantis-db';
+
+const notes = await openNamespaceAsync('./db', 'notes', {
+  embeddedModel: TextStore.defaultModel,
+  attributes: [{ id: 1, name: 'project', type: 'u64' }],
+});
+try {
+  const project = { id: 1, type: 'u64', value: 42n } as const;
+  await notes.upsertAsync([
+    { id: 1n, text: 'The fixtures arrive on Tuesday.', attributes: [project] },
+    { id: 2n, text: 'The shipment is due Tuesday.', attributes: [project] },
+  ]);
+  const hits = await notes.queryEmbeddedAsync({ text: 'delivery date', leg: 'hybrid', k: 5,
+    filter: { op: 'eq', attributeId: 1, values: [project] } });
+  for (const hit of hits) console.log(hit.id, hit.score, hit.text);
+} finally { notes.close(); }
+```
+
+  </TabItem>
+</Tabs>
+
+## Related
+
+- [Vector search](/volantis-db/docs/search/vector/)
+- [Embedded namespaces](/volantis-db/docs/search/embedded-namespaces/)
+- [Hybrid search](/volantis-db/docs/search/hybrid/)

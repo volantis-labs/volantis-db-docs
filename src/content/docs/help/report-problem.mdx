@@ -1,0 +1,42 @@
+---
+title: Report a problem
+description: Open a GitHub issue with the data that the maintainers need, and report security issues in private.
+---
+
+Open a GitHub issue to report a bug, and use a private report for a security issue.
+
+## Open an issue
+
+1. Go to [a new issue](https://github.com/volantis-labs/volantis-db/issues/new).
+2. Write the Volantis DB version and the binding version.
+3. Write the platform: operating system, version and CPU architecture. For Electron, write the Electron version.
+4. Write the binding: Python, Node.js, Rust, Swift or C.
+5. Write the error code and the message.
+6. Attach the diagnostics, for example the `volantis-verify` report or the query `diagnostics`.
+7. Attach a minimal program that shows the problem, the result that you expect, and the result that you get.
+
+Do not attach private data. Use a small test store.
+
+## Security issues
+
+Do not put the details of a vulnerability in a public issue.
+
+1. Use the [private vulnerability report](https://github.com/volantis-labs/volantis-db/security/advisories/new) form.
+2. If the form is not available, open an issue that asks for a private channel. Do not put details in that issue.
+3. Include the version, the platform, the component, the steps to reproduce, and the possible impact.
+
+Security fixes go to the latest `0.1.x` release only. Refer to [SECURITY.md](https://github.com/volantis-labs/volantis-db/blob/main/SECURITY.md).
+
+## Example
+
+```sh
+npm ls volantis-db
+python -m pip show volantis-db
+npx volantis-verify ./my-db/notes > verify.json
+```
+
+## Related
+
+- [Troubleshooting](/volantis-db/docs/help/troubleshooting/)
+- [Error codes](/volantis-db/docs/reference/errors/)
+- [Verify a store](/volantis-db/docs/operate/verify-shell/)

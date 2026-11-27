@@ -1,0 +1,46 @@
+---
+title: Electron
+description: Package the Volantis DB Node.js addon in an Electron app with ASAR, and run it in the main process or a utility process.
+---
+
+The `volantis-db` npm package runs in Electron without a rebuild. Unpack its native files from the ASAR archive.
+
+## Tested versions
+
+CI tests Electron 44.4.1 with electron-builder 26.15.3 on macOS arm64 and x64. The test app uses an ASAR archive. It runs the addon in the main process, in a utility process and in two utility processes with different stores.
+
+## Steps
+
+1. Add `volantis-db` as a production dependency.
+2. Unpack `volantis_db.node` and `mlx.metallib` from the ASAR archive. MLX loads `mlx.metallib` from the folder of the native binary, so keep the two files in the same folder.
+3. Keep `require('volantis-db')`. Electron redirects the paths to `app.asar.unpacked`.
+4. Call `utilityProcess.fork` after `app.whenReady()`, and open the store in the utility process.
+5. Use the async methods, for example `queryEmbeddedAsync`, to keep the event loop free.
+
+## Rules
+
+- Each store has one writer. Two processes must use two different stores.
+- Keep stores outside the signed app bundle.
+- macOS uses one addon for each architecture. The same file works in Node.js and Electron.
+- Windows x64 has a separate Electron 44 addon. The loader refuses other Electron major versions with `UnsupportedRuntimeError`.
+
+## Example
+
+```json
+{
+  "asar": true,
+  "asarUnpack": [
+    "node_modules/volantis-db/prebuilds/**/*.node",
+    "node_modules/volantis-db/prebuilds/**/mlx.metallib"
+  ],
+  "npmRebuild": false
+}
+```
+
+`npmRebuild: false` is correct when Volantis DB is your only native dependency.
+
+## Related
+
+- [Install](/volantis-db/docs/get-started/install/)
+- [Windows](/volantis-db/docs/platforms/windows/)
+- [Durability](/volantis-db/docs/operate/durability/)

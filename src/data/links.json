@@ -1,0 +1,8 @@
+{
+  "site": "https://volantislabs.dev/volantis-db/",
+  "benchmarks": "https://volantislabs.dev/volantis-db/benchmarks/",
+  "github": "https://github.com/volantis-labs/volantis-db",
+  "issues": "https://github.com/volantis-labs/volantis-db/issues/new",
+  "model": "https://huggingface.co/volantis-labs/volantis-db-v98-e5-small",
+  "email": "hello@getmoxieapp.com"
+}

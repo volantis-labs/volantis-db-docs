@@ -1,0 +1,58 @@
+---
+title: Hybrid search
+description: Run vector search and full-text search on one snapshot and fuse the two rankings.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Hybrid search runs vector search and BM25 full-text search on the same store generation, then fuses the two rankings into one list.
+
+Use hybrid search when a question has both meaning and key words, for example "sync error 409 after a password change". Vector search finds the meaning. Full-text search finds the exact code.
+
+## How the engine fuses the rankings
+
+| API | Fusion |
+| --- | --- |
+| Text API (`TextStore`, `open_model`) | Weighted sum, with the weight that the model bundle sets |
+| Embedded namespaces (`queryEmbedded`) | Reciprocal rank fusion, k = 60 |
+| Store query with your own vector and text | Weighted sum of normalized scores, default weight 0.7 on the vector side |
+
+The result of a Store query reports the fusion method, the effective weight and the number of rounds. The engine scales the vector score before it fuses, so the effective weight is not 0.7. With the default weight, it is about 0.987.
+
+## Example
+
+<Tabs syncKey="lang">
+  <TabItem label="Python">
+    ```python
+    import volantis_db as ze
+
+    with ze.open_model("text-store") as store:
+        store.ingest_text([1], ["Error 409 is a sync conflict between two devices."])
+        result = store.query_text("sync error 409", k=5, legs="hybrid")
+        for hit in result.hits:
+            print(hit.doc_id, round(hit.score, 4), hit.text)
+    ```
+  </TabItem>
+  <TabItem label="Node.js">
+    ```js
+    const { TextStore } = require('volantis-db');
+
+    const store = await TextStore.openModel({ path: './notes' });
+    await store.ingestAsync([{ id: 1n, revision: 1n, text: 'Error 409 is a sync conflict between two devices.' }]);
+    const { hits } = await store.queryAsync({ text: 'sync error 409', k: 5, legs: 'hybrid' });
+    store.close();
+    ```
+  </TabItem>
+  <TabItem label="Python, your vectors">
+    ```python
+    result = store.query(vector=query_vector, text="harbour", k=10)
+    print(result.fusion)  # FusionReport(method=CONVEX_COMBINATION, ...)
+    ```
+  </TabItem>
+</Tabs>
+
+## Related
+
+- [Vector search](/volantis-db/docs/search/vector/)
+- [Full-text search](/volantis-db/docs/search/full-text/)
+- [Filters and attributes](/volantis-db/docs/search/filters/)

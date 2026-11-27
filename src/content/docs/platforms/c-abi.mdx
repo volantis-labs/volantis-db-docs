@@ -1,0 +1,74 @@
+---
+title: C ABI
+description: Link the Volantis DB C SDK, fill size-versioned structs, read typed errors and free engine-owned results.
+---
+
+The C ABI gives the full engine to C, C++ and any language with C foreign functions. `ZE_ABI_VERSION` is 1.
+
+## SDK archives
+
+| Archive | Platform | Contents |
+| --- | --- | --- |
+| `volantis-db-macos-arm64.tar.gz` | macOS 11 or later, arm64 | Core API. No graph, no text API. `libvolantis_db_ffi.a` and `.dylib`. |
+| `volantis-db-graph-cypher-macos-arm64.tar.gz` | macOS 14 or later, arm64 | Core, graph and text API. `libvolantis_db_graph_cypher_ffi.a` and `.dylib`, `mlx.metallib`. |
+
+Link one archive only. The graph archive already has the full core. Include `volantis_db.h`. The graph archive also has `volantis_db_graph.h`.
+
+## Rules
+
+- Set `abi_size` to `sizeof` the struct in each request and response. New fields come in new structs, for example `ZeEmbeddedNamespaceSpecV4`.
+- Each call returns a typed `ze_error_code`. `ZE_OK` is 0. `ze_error_code_name` gives the name. `ze_last_error_message` copies the message into your buffer.
+- Free each result that the engine owns with its free function, for example `ze_search_result_free` or `ze_graph_response_free`.
+- The dylib install name is `@rpath/<library>.dylib`. Embed it in the app and add its folder to the run path.
+- A static link needs `-liconv`. A static link of the graph archive also needs `-lc++ -framework Security -framework Foundation -framework Metal -framework CoreML -framework Accelerate`.
+- Keep `mlx.metallib` next to the dylib. For a static link, put it next to the executable.
+
+## Example
+
+This example ran on Volantis DB 0.1.0.
+
+```c
+#include "volantis_db.h"
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+    const char *path = "my-store";            /* the folder is the database */
+    ZeOpenRequest open = { .abi_size = sizeof(open) };  /* structs are size-versioned */
+    open.path = (const uint8_t *)path; open.path_len = strlen(path);
+    open.reader_drain_timeout_ms = 5000;
+    open.max_resident_bytes = 512u << 20; open.max_temp_bytes = 512u << 20;
+    ze_handle store = 0;
+    if (ze_open(&open, &store) != ZE_OK) return 1;
+
+    const float v[2][4] = {{0.90f, 0.10f, 0.05f, 0.00f}, {0.10f, 0.90f, 0.05f, 0.00f}};
+    ZeIngestDocument docs[2] = {0};
+    for (size_t i = 0; i < 2; ++i) {
+        docs[i].abi_size = sizeof(ZeIngestDocument); docs[i].doc_id.low = i + 1;
+        docs[i].revision = 1; docs[i].vector = v[i]; docs[i].vector_len = 4;
+    }
+    ZeIngestRequest ingest = { .abi_size = sizeof(ingest), .documents = docs,
+                               .document_count = 2, .dimension = 4 };
+    ZeMutationReport report = { .abi_size = sizeof(report) };
+    if (ze_ingest(store, &ingest, &report) != ZE_OK) return 1;
+
+    const float q[] = {0.88f, 0.12f, 0.07f, 0.02f};
+    ZeSearchRequest search = { .abi_size = sizeof(search), .vector = q,
+                               .vector_len = 4, .dimension = 4, .k = 1 };
+    ZeSearchResult result = { .abi_size = sizeof(result) };
+    if (ze_search(store, &search, &result) != ZE_OK || result.hit_count == 0) return 1;
+    printf("document %llu\n", (unsigned long long)result.hits[0].doc_id.low);
+    ze_search_result_free(&result);   /* free what the engine owns */
+    return ze_close(store) == ZE_OK ? 0 : 1;
+}
+```
+
+```sh
+clang -std=c11 -I include main.c lib/libvolantis_db_ffi.a -liconv -o search
+```
+
+## Related
+
+- [Windows](/volantis-db/docs/platforms/windows/)
+- [Errors](/volantis-db/docs/reference/errors/)
+- [API overview](/volantis-db/docs/reference/apis/)

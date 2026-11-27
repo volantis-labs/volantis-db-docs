@@ -1,0 +1,38 @@
+---
+title: Requirements
+description: The platforms, minimum OS versions and runtime versions for each Volantis DB package.
+---
+
+This page tells you which package runs on which platform, and which packages have the graph and the text model.
+
+## Platforms and features
+
+| Package | macOS, Apple silicon | macOS, Intel | Windows x64 | Graph | Text model |
+| --- | --- | --- | --- | --- | --- |
+| Python wheel | macOS 13 or later | No | No | No | Apple silicon |
+| Node.js package | macOS 13 or later | macOS 11 or later | Yes | Yes, all prebuilds | Apple silicon and Intel |
+| Rust crate `volantis-db` | Yes | Yes | Yes | Feature `graph-cypher`; Cypher crate from source | Apple silicon and Intel, with `volantis-db-text` |
+| Swift package | macOS 14 or later | macOS 14 or later | Not applicable | Apple silicon, `ZE_ENABLE_GRAPH=1` | Apple silicon, `ZE_ENABLE_GRAPH=1` |
+| C archive, `volantis-db` | macOS 11 or later | No prebuilt archive | Source build | No | No |
+| C archive, `graph-cypher` | macOS 14 or later | No | No | Yes | Yes |
+
+## Runtime versions
+
+- Python: 3.11 or later, with NumPy 2.0 or later.
+- Node.js: 18 or later, Node-API 8. Windows also has a prebuild for Electron 44.
+- Rust: 1.93 or later, edition 2024.
+- Swift: macOS 14 or later.
+- C: ABI version 1 (`ZE_ABI_VERSION`).
+
+## Limits
+
+- There is no package for Linux, iOS or Android.
+- On Windows, every text store open returns `ZE_ERR_UNSUPPORTED`. Search with your own vectors works.
+- On Windows, the Node.js addon needs the Visual C++ redistributable.
+- The Cypher crate is not on crates.io. Build it from the source repository.
+
+## Related
+
+- [Install](/volantis-db/docs/get-started/install/)
+- [Windows](/volantis-db/docs/platforms/windows/)
+- [Electron](/volantis-db/docs/platforms/electron/)

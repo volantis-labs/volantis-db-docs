@@ -1,0 +1,22 @@
+---
+import Default from '@astrojs/starlight/components/Footer.astro';
+import links from '../data/links.json';
+---
+
+<Default><slot /></Default>
+<p class="site-note">
+  © 2026 Volantis Labs · Volantis DB is free and open source under GPL-3.0.
+  <br />
+  <a href={links.site}>Volantis DB</a> · <a href={links.benchmarks}>Benchmarks</a> · <a href={links.github}>GitHub</a>
+</p>
+
+<style>
+  .site-note {
+    margin-top: 2rem;
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+  }
+  .site-note a {
+    color: inherit;
+  }
+</style>

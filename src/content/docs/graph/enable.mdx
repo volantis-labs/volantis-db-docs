@@ -1,0 +1,61 @@
+---
+title: Enable the graph
+description: Find the builds that have graph support, check for it at run time and turn it on for a store.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Call `enableGraph()` one time on a store to add graph storage, graph writes and Cypher to it.
+
+## Builds with graph support
+
+| Binding | Graph support |
+| --- | --- |
+| Node.js | Yes: `darwin-arm64`, `darwin-x64` and `win32-x64` prebuilds, also Electron. macOS 14 or later. |
+| Swift | Yes, when you set `ZE_ENABLE_GRAPH=1`. macOS 14 or later, Apple silicon. |
+| C | Yes, with the graph SDK archive. macOS 14 or later, Apple silicon. |
+| Rust | Source build with the `graph-cypher` feature. The Cypher crate is not on crates.io. |
+| Python | No. The graph methods raise `UnsupportedBuild`. |
+
+## Rules
+
+- In Node.js, `Store.graphSupported()` tells you if the build and the OS can use the graph. If not, the graph methods throw `ZE_ERR_GRAPH_UNSUPPORTED_BUILD`.
+- In Swift, the graph methods are only in a `ZE_ENABLE_GRAPH=1` build.
+- `enableGraph()` is a format upgrade. You cannot undo it. Older binaries do not open the upgraded store.
+- A second call does nothing. A read-only handle refuses the call.
+- The graph has a hard memory ceiling of 256 MiB. `enableGraph()` lowers a higher `maxResidentBytes` to 256 MiB. The examples open the store with 268435456 bytes (256 MiB).
+
+## Example
+
+<Tabs syncKey="lang">
+  <TabItem label="Node.js">
+    ```js
+    const { Store } = require('volantis-db');
+
+    if (!Store.graphSupported()) throw new Error('This build has no graph support');
+    const store = new Store('./tasks', { maxResidentBytes: 268435456n });
+    try {
+      const { generation } = store.enableGraph();
+      console.log('graph enabled at generation', generation);
+    } finally {
+      store.close();
+    }
+    ```
+  </TabItem>
+  <TabItem label="Swift">
+    ```sh
+    ZE_ENABLE_GRAPH=1 swift build
+    ```
+    ```swift
+    let options = OpenOptions(maxResidentBytes: 256 * 1_024 * 1_024)
+    let store = try await VolantisStore.open(at: path, options: options)
+    let generation = try await store.enableGraph()
+    ```
+  </TabItem>
+</Tabs>
+
+## Related
+
+- [Write nodes and relationships](/volantis-db/docs/graph/write/)
+- [Cypher profile](/volantis-db/docs/graph/cypher/)
+- [Memory budgets](/volantis-db/docs/operate/memory/)

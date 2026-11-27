@@ -1,0 +1,150 @@
+---
+title: Text in, text out
+description: Open a text store with the default model, add text, run a query and get the text back.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+A text store makes the vectors for you: you give it text, and a query gives you the matching text back.
+
+## Steps
+
+1. Open a text store with the default model. The first open downloads the model pair (about 348 MB) and checks it. Later opens use the cache.
+2. Add documents. Each document has an ID and text.
+3. Query with text. Select one leg:
+   - `dense`: vector search on the meaning.
+   - `lexical`: BM25 full-text search on the words.
+   - `hybrid`: the two legs together, fused into one list.
+4. Read the text and the score of each hit.
+
+The text API runs on macOS only: MLX on Apple silicon, a CPU runtime on Intel Macs (Node.js and Rust only). On Windows, a text open returns `ZE_ERR_UNSUPPORTED`. The default leg is `hybrid` in Python, Rust and Swift, and `dense` in Node.js and C.
+
+## Example
+
+<Tabs syncKey="lang">
+  <TabItem label="Python">
+```python
+import volantis_db as ze
+
+# The first open downloads the pinned model (about 348 MB) and checks it.
+with ze.open_model("text-store") as store:
+    store.ingest_text([1, 2], ["The bronze airship flies above the city.",
+                               "Harbour lights at dusk."])
+    result = store.query_text("airship over the city", k=3, legs="hybrid")
+    for hit in result.hits:
+        print(hit.doc_id, hit.chunk, round(hit.score, 4), hit.text)
+    store.delete_text([1])
+```
+  </TabItem>
+  <TabItem label="Node.js">
+```js
+import { TextStore } from 'volantis-db';
+
+// The first open downloads the pinned model pair (about 348 MB) and checks it.
+const store = await TextStore.openModel({ path: './notes' });
+try {
+  await store.ingestAsync([
+    { id: 1n, revision: 1n, text: 'Annual plans get a full refund during the first 14 days.' },
+    { id: 2n, revision: 1n, text: 'Dark mode follows the system setting.' },
+  ]);
+  const { hits } = await store.queryAsync({ text: 'get my money back', k: 3, legs: 'hybrid' });
+  for (const hit of hits) console.log(hit.score.toFixed(3), hit.text);
+} finally {
+  store.close();
+}
+```
+  </TabItem>
+  <TabItem label="Rust">
+```rust
+use volantis_db_text::{
+    IngestOptions, Legs, ModelOpenOptions, ModelRef, QueryOptions, TextDocument, TextStore,
+};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // The first open downloads the pinned model pair and checks it.
+    let store = TextStore::open_model(
+        "text-store", &ModelRef::default_model(), ModelOpenOptions::default(),
+    )?;
+    store.ingest_text(
+        &[TextDocument::new(1, 1, "The bronze airship flies above the city.")],
+        IngestOptions::default(),
+    )?;
+    let hits = store.query_text("airship over the city",
+                                QueryOptions::new(5).with_legs(Legs::Hybrid))?;
+    for hit in &hits {
+        println!("{:.3} {}", hit.score, hit.text);
+    }
+    store.close()?;
+    Ok(())
+}
+```
+  </TabItem>
+  <TabItem label="Swift">
+```swift
+import Foundation
+import VolantisDB  // build with ZE_ENABLE_GRAPH=1 for the text API
+
+let url = URL.applicationSupportDirectory.appending(path: "VolantisText")
+// The first open downloads the pinned model pair and checks it.
+let store = try await TextStore.open(at: url, model: .default)
+_ = try await store.ingest([
+    TextDocument(id: DocumentID(high: 0, low: 1), revision: 1,
+                 text: "The bronze airship flies above the city."),
+])
+let result = try await store.query("airship over the city", legs: .hybrid, k: 5)
+for hit in result.hits {
+    print(hit.score, hit.text)
+}
+try await store.close()
+```
+  </TabItem>
+  <TabItem label="C">
+```c
+#include "volantis_db.h"
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+    ZeTextModelRef model = { .abi_size = sizeof(model) };
+    ze_text_default_model(&model);              /* pinned model pair, borrowed */
+    ZeTextOpenModelRequest open = { .abi_size = sizeof(open) };
+    open.store.abi_size = sizeof(open.store);
+    open.store.path = (const uint8_t *)"text-store"; open.store.path_len = 10;
+    open.store.commit_tier = 1;                 /* ordered */
+    open.store.reader_drain_timeout_ms = 250;
+    open.store.max_resident_bytes = UINT64_MAX; open.store.max_temp_bytes = UINT64_MAX;
+    open.repo = model.repo; open.repo_len = model.repo_len;
+    open.revision = model.revision; open.revision_len = model.revision_len;
+    open.manifest_sha256 = model.manifest_sha256;
+    open.manifest_sha256_len = model.manifest_sha256_len;
+    ze_handle store = 0;
+    if (ze_text_open_model(&open, &store) != ZE_OK) return 1;
+
+    const char *text = "The bronze airship flies above the city.";
+    ZeTextDocument doc = { .abi_size = sizeof(doc), .doc_id = { .low = 1 }, .revision = 1,
+                           .text = (const uint8_t *)text, .text_len = strlen(text) };
+    ZeTextIngestRequest ingest = { .abi_size = sizeof(ingest), .documents = &doc,
+        .document_count = 1, .embed_batch_size = 1, .seal_every = 1, .channel_capacity = 1 };
+    ZeMutationReport report = { .abi_size = sizeof(report) };
+    if (ze_text_ingest(store, &ingest, &report) != ZE_OK) return 1;
+
+    const char *q = "airship over the city";
+    ZeTextQueryRequest query = { .abi_size = sizeof(query), .text = (const uint8_t *)q,
+                                 .text_len = strlen(q), .k = 5, .legs = 2 /* hybrid */ };
+    ZeTextQueryResult result = { .abi_size = sizeof(result) };
+    if (ze_text_query(store, &query, &result) != ZE_OK) return 1;
+    printf("%zu hits\n", result.hit_count);
+    ze_text_query_result_free(&result);
+    return ze_close(store) == ZE_OK ? 0 : 1;
+}
+```
+  </TabItem>
+</Tabs>
+
+Swift needs `ZE_ENABLE_GRAPH=1` when you build. C needs the `graph-cypher` archive, with `mlx.metallib` beside the library or the executable.
+
+## Related
+
+- [Model pair](/volantis-db/docs/models/model-pair/)
+- [Model cache and offline use](/volantis-db/docs/models/cache-offline/)
+- [Hybrid search](/volantis-db/docs/search/hybrid/)

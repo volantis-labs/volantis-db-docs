@@ -1,0 +1,40 @@
+---
+title: Verify a store
+description: Check a store for damage without opening it, and read a copy with the diagnostics shell.
+---
+
+`verify` checks a store directory for damage and does not open or change it. `volantis-shell` reads a copy of a store.
+
+## Verify
+
+- `verify` reads the manifest, every segment checksum and index region, the write-ahead log, and a pending purge intent.
+- It returns findings, not an exception. Each finding is damage. The report has `ok`, `generation`, `segmentsChecked`, `walRecordsChecked` and `findings` (`kind`, `file`, `offset`, `detail`).
+- Run it after an unclean shutdown and before you open the store again.
+- Give the store directory itself. For a namespace, give `root/name`.
+
+The names are `verify(path)` (Node.js), `ze.verify(path)` (Python), `VolantisStore.verify(at:)` (Swift), `volantis_db::verify::verify_store` (Rust) and `ze_verify` (C).
+
+## Command-line tools
+
+The npm package installs two commands.
+
+- `volantis-verify <store-directory>` prints the report as JSON. The exit code is 0 for a clean store, 1 for damage, and 2 if it cannot run.
+- `volantis-shell` opens a store read-only. Use it on a copy of a store that no process writes. The commands are `namespaces`, `schema`, `get`, `scan`, `count`, `query`, `dump` and `verify`. Write a bigint as `{"$bigint":"123"}`. The shell reads document stores, not graph stores.
+
+## Text store health
+
+`health()` on a text store returns `status`: 0 unchecked, 1 healthy, 2 degraded, 3 unhealthy. It also gives `pendingDocs`, `graphCoverage`, `segmentCount` and `unresolvedFaultCount`.
+
+## Example
+
+```sh
+npx volantis-verify ./my-db/notes
+npx volantis-shell ./copy/my-db namespaces
+npx volantis-shell ./copy/my-db/notes query '{"text":"harbour","k":5}'
+```
+
+## Related
+
+- [Durability](/volantis-db/docs/operate/durability/)
+- [Query diagnostics](/volantis-db/docs/search/diagnostics/)
+- [Report a problem](/volantis-db/docs/help/report-problem/)
